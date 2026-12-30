@@ -675,6 +675,7 @@ aside{display:flex;flex-direction:column;min-height:0;border-right:1px solid var
 #top{flex:none;padding:14px 16px 10px;border-bottom:1px solid var(--line)}#body{flex:1;min-height:0;overflow:auto;padding:2px 16px 24px}
 #opts{margin-top:10px;font-size:14px}#opts h2{font-size:14px;margin:0 0 3px}#opts label{display:block;padding:2px 0}#opts input{margin:0 5px 0 0}#opts p{margin:4px 0 0}#key{flex:1;min-width:0;padding:5px 9px}
 main{position:relative;min-width:0;min-height:0;background:#222;overflow:hidden}
+#version{flex:none;padding:5px 16px;border-top:1px solid var(--line);color:var(--mute);font-size:12px}
 h1{font-size:18px;margin:0 0 10px}h2{font-size:15px;margin:18px 0 6px}
 p{margin:6px 0}.mute{color:var(--mute);font-size:13px}
 input,select,button{font:inherit;padding:8px 11px;border:1px solid #9aa5b1;border-radius:7px;background:#fff;color:var(--ink);max-width:100%}
@@ -725,6 +726,7 @@ main{--mini:min(clamp(230px,29vw,440px),52dvh)}#map.mini{inset:auto auto 30px 12
 @media(max-width:800px){body{grid-template-columns:1fr;grid-template-rows:58dvh 1fr}main{order:-1}aside{display:block;overflow:auto;border-right:0}#body{overflow:visible}#map.mini{display:none}#tools,#nav{left:0}#guide{left:8px;right:8px;top:auto;bottom:22px;padding:7px 10px}.steps{font-size:13px;line-height:1.55}.steps .done{display:none}#bar{padding:8px 10px;font-size:14px}#bar .wide{display:none}h1{display:none}}
 @media(max-height:560px){aside{display:block;overflow:auto}#body{overflow:visible}}
 </style>
+<link rel="stylesheet" href="correction-streetview.css">
 </head>
 <body>
 <aside>
@@ -762,6 +764,7 @@ main{--mini:min(clamp(230px,29vw,440px),52dvh)}#map.mini{inset:auto auto 30px 12
     <p class="mute">Une référence est un objet rectangulaire dont vous connaissez la taille, visible dans les mêmes vues : porte, fenêtre, plaque d'immatriculation (0,52 × 0,11 m)… C'est ce qui réduit le plus la marge.</p>
   </div>
   </div>
+  <footer id="version">Version 24 du 30 décembre 2026</footer>
 </aside>
 <main>
   <div id="map"></div>
@@ -1144,6 +1147,9 @@ const Solver = (() => {
     return H.map((q, i) => { const j = best.use.indexOf(i); return j >= 0 ? pts[j] : { h: (pts[0].h + mp[0] + k * (q[0] - best.mh[0]) + 720) % 360, p: mp[1] + k * (q[1] - best.mh[1]) }; });
   }
 
+  /** Longueur d'un degré, en mètres : [est-ouest, nord-sud] (ellipsoïde WGS84). Une sphère ou les valeurs de l'équateur fausseraient les mesures de 0,2 à 0,5 %. */
+  const degree = lat => { const f = lat * D; return [111412.84 * Math.cos(f) - 93.5 * Math.cos(3 * f) + .118 * Math.cos(5 * f), 111132.95 - 559.82 * Math.cos(2 * f) + 1.175 * Math.cos(4 * f)]; };
+
   /** Régularité du trajet : estime le bruit de position (m) d'une série de points ordonnés [[x, z], …]. */
   function trackNoise(pts) {
     const e = [], gaps = [];
@@ -1157,7 +1163,25 @@ const Solver = (() => {
     return { noise: e[Math.floor(e.length / 2)] / 1.45, gap: gaps[Math.floor(gaps.length / 2)] };
   }
 
-  return { ray, angles, solve, diagnose, align, trackNoise, unit, dot, cross, sub, add, mul, invert, D };
+  /**
+   * Réunit des mesures d'une même longueur (en logarithme) dont l'échelle est le plus souvent juste, parfois fausse.
+   * parts : [{ x, m : écart type hors échelle, scale : [cœur, queue, part de la queue] }]. Rend la moyenne et la demi-largeur à 95 %.
+   */
+  function fuse(parts) {
+    const n = Math.min(parts.length, 6), H = []; let sum = 0;
+    for (let c = 0; c < 1 << n; c++) { // chaque série est soit dans le cœur, soit dans la queue
+      let w = 1, P = 0, M = 0; const v = [];
+      for (let i = 0; i < n; i++) { const [core, tail, p] = parts[i].scale, out = c >> i & 1; v[i] = parts[i].m ** 2 + (out ? tail : core) ** 2; w *= (out ? p : 1 - p) / Math.sqrt(v[i]); P += 1 / v[i]; M += parts[i].x / v[i]; }
+      const mu = M / P; let e = 0; for (let i = 0; i < n; i++) e += (parts[i].x - mu) ** 2 / v[i];
+      w *= Math.exp(-e / 2) / Math.sqrt(P); sum += w; H.push({ w, mu, s: 1 / Math.sqrt(P) });
+    }
+    if (!(sum > 0)) { const x = parts.reduce((a, p) => a + p.x, 0) / parts.length; return { x, half: Math.max(...parts.map(p => Math.abs(p.x - x))) * 2 }; } // séries inconciliables
+    const x = H.reduce((a, h) => a + h.w * h.mu, 0) / sum, cdf = z => { const t = 1 / (1 + .2316419 * Math.abs(z)), q = .3989423 * Math.exp(-z * z / 2) * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - q : q; };
+    let lo = 0, hi = 3; for (let i = 0; i < 50; i++) { const h = (lo + hi) / 2, p = H.reduce((a, q) => a + q.w * (cdf((x + h - q.mu) / q.s) - cdf((x - h - q.mu) / q.s)), 0) / sum; if (p < .95) lo = h; else hi = h; }
+    return { x, half: hi };
+  }
+
+  return { ray, angles, degree, fuse, solve, diagnose, align, trackNoise, unit, dot, cross, sub, add, mul, invert, D };
 })();
 if (typeof module !== 'undefined') module.exports = Solver;
 </script>
@@ -1483,7 +1507,7 @@ const Engine = (() => {
   const MAX_VIEWS = 8;
 
   const place = (v, t) => {
-    v.e = (v.lng - t.lng) * 111320 * Math.cos(t.lat * D); v.n = (v.lat - t.lat) * 110574;
+    const [E, N] = Solver.degree(t.lat); v.e = (v.lng - t.lng) * E; v.n = (v.lat - t.lat) * N;
     v.dist = Math.hypot(v.e, v.n); v.bearing = (Math.atan2(-v.e, -v.n) / D + 360) % 360; return v;
   };
 
@@ -1494,8 +1518,9 @@ const Engine = (() => {
     seq.sPos = Math.max(.08, Math.min(2, noise));
     seq.steady = t != null && noise < .2;
     seq.sHead = Math.min(15, Math.hypot(1, 1.2 * Math.atan2(noise, gap) / D));
-    // Réglé sur des panneaux routiers normalisés mesurés dans 11 séries réelles (voir test/terrain.md).
-    seq.sStretch = t ? Math.min(.07, .033 + .09 * noise) : .08;
+    // Erreur d'échelle du trajet selon la qualité du GPS, mesurée sur de vraies façades (voir test/terrain.md).
+    const acc = seq.views[0].acc; seq.gps = acc && acc <= .12 && noise < .15 ? 'cm' : acc && acc <= 2 && noise < .5 ? 'pro' : 'libre';
+    seq.sStretch = { cm: .01, pro: .03, libre: .08 }[seq.gps];
     seq.sOff = Math.max(.5, seq.views[0].acc || 4);
   }
 
@@ -1503,7 +1528,7 @@ const Engine = (() => {
   async function fetchViews(t, radii = [20, MAX_DIST]) {
     // Le service renvoie 500 images au plus, sans tri : on interroge des zones de plus en plus larges.
     const zone = async d => {
-      const u = new URL(API), dy = d / 110574, dx = d / (111320 * Math.cos(t.lat * D));
+      const u = new URL(API), [E, N] = Solver.degree(t.lat), dy = d / N, dx = d / E;
       u.searchParams.set('bbox', [t.lng - dx, t.lat - dy, t.lng + dx, t.lat + dy].map(x => x.toFixed(7)).join(',')); u.searchParams.set('limit', '500');
       let r;
       try { r = await fetch(u); } catch { throw new Error('Panoramax est injoignable. Vérifiez votre connexion.'); }
@@ -1537,13 +1562,13 @@ const Engine = (() => {
     return seqs;
   }
 
-  /** Séries utilisables, la meilleure d'abord : 360°, trajet régulier, proche, bien couverte, récente. */
+  /** Séries utilisables, la meilleure d'abord : 360°, GPS précis, trajet régulier, proche, bien couverte, récente. */
   function rankSeqs(seqs) {
     const score = q => {
       const ok = q.views.filter(v => v.dist >= 2 && v.dist < 30 && (v.pano || angDiff(v.azimuth, v.bearing) < v.fov / 2));
       if (ok.length < 2) return -1;
       const near = Math.min(...ok.map(v => v.dist)), year = +q.date.slice(0, 4) || 2015;
-      return (q.pano ? 2 : 0) + (q.steady ? 2 : 1 / (1 + q.sPos)) + Math.min(ok.length, 8) / 8 - near / 15 + (year - 2015) / 15;
+      return (q.pano ? 2 : 0) + { cm: 3, pro: 1.5, libre: 0 }[q.gps] + (q.steady ? 2 : 1 / (1 + q.sPos)) + Math.min(ok.length, 8) / 8 - near / 15 + (year - 2015) / 15;
     };
     seqs.forEach(q => { q.score = score(q); });
     return seqs.filter(q => q.score > -1).sort((a, b) => b.score - a.score);
@@ -1564,10 +1589,31 @@ const Engine = (() => {
     const ids = [...new Set(objects.flatMap(o => Object.keys(o.obs)))], views = ids.map(id => viewById.get(id)), seqs = [...new Set(views.map(v => v.seq))];
     const slop = objects.map(o => seqs.map(q => clickError(o, q, viewById)));
     const V = views.map(v => model(v, seqs.indexOf(v.seq), objects.map(o => o.obs[v.id] || null)));
-    const r = Solver.solve(V, seqs.map(q => noise(q, seqs.length)), objects.length, { lines: objects.map(o => !!o.line), known: objects.map(o => o.known || null), slop, target: opts.target ? [0, 0, 0] : null });
+    const r = Solver.solve(V, seqs.map(q => noise(q, seqs.length, opts.rigid)), objects.length, { lines: objects.map(o => !!o.line), known: objects.map(o => o.known || null), slop, target: opts.target ? [0, 0, 0] : null });
     const out = { ...r, byView: new Map(ids.map((id, i) => [id, r.views[i]])), seqList: seqs, seqFit: r.seqs };
     out.predict = (view, k) => { if (!r.predict) return null; const at = ids.indexOf(view.id), q = seqs.indexOf(view.seq); return at >= 0 ? r.predict(V[at], k, at) : r.predict(model(view, q < 0 ? 99 : q, []), k, -1); };
     return out;
+  }
+  // Erreur d'échelle d'une série : le plus souvent minime (cœur), parfois forte (queue, dans une part des séries). Longueurs, en valeur relative.
+  const SCALE = { cm: [.008, .04, .05], pro: [.008, .05, .3], libre: [.06, .15, .2] };
+  /**
+   * Taille et marge de l'objet k d'après toutes les séries Panoramax. Deux séries indépendantes qui concordent se confirment :
+   * la marge se resserre. Si elles divergent, elle reste large. fit : résultat de solve() sur toutes les vues.
+   */
+  function fuse(objects, k, viewById, fit) {
+    const r = fit?.objects[k], o = objects[k]; if (!r || r.fused || objects.some(q => q.known && Object.keys(q.obs).length > 1)) return r;
+    const by = new Map(); for (const id of Object.keys(o.obs)) { const q = viewById.get(id).seq; if (!SCALE[q.gps]) return r; if (!by.has(q)) by.set(q, []); by.get(q).push(id); }
+    const parts = new Map(), len = x => (o.line ? Math.log(x.height) : Math.log(x.area) / 2);
+    for (const [q, ids] of by) {
+      if (ids.length < 2) continue;
+      const a = solve([{ ...o, obs: Object.fromEntries(ids.map(id => [id, o.obs[id]])) }], viewById, { rigid: true }).objects[0]; if (!a) continue;
+      const key = q.date + '|' + q.views[0].credit, p = { x: len(a), m: (o.line ? a.relH : a.relA / 2) / 2, scale: SCALE[q.gps], a }; // même jour, même contributeur : mêmes erreurs de GPS, donc une seule voix
+      if (!parts.has(key) || p.m < parts.get(key).m) parts.set(key, p);
+    }
+    const P = [...parts.values()]; if (!P.length) return r;
+    const { x, half } = Solver.fuse(P), f = Math.exp(x - len(r)), best = P.reduce((p, q) => (q.m < p.m ? q : p)).a, side = m => Math.hypot(half, Math.sqrt(Math.max(0, m * m - (best.relA ? best.relA / 2 : m) ** 2)));
+    if (o.line) return { ...r, fused: P.length, height: r.height * f, relH: half, relA: 2 * half };
+    return { ...r, fused: P.length, width: r.width * f, height: r.height * f, area: r.area * f * f, relA: 2 * half, relW: side(best.relW), relH: side(best.relH) };
   }
   /** Vue en contradiction avec les autres (voir Solver.diagnose), pour un seul objet. Dates comparées : celle de la photo dans Street View, la série dans Panoramax. */
   async function diagnose(o, viewById, pause) {
@@ -1575,7 +1621,7 @@ const Engine = (() => {
     const r = await Solver.diagnose(views.map(v => model(v, seqs.indexOf(v.seq), [o.obs[v.id]])), seqs.map(q => noise(q, seqs.length)), { lines: [!!o.line], known: [o.known || null], slop: [seqs.map(q => clickError(o, q, viewById))] }, views.map(v => (v.src === 'streetview' ? v.date : v.seq.id)), pause);
     return r && { why: r.why, views: r.ids.map(i => views[i]) };
   }
-  const noise = (q, n) => ({ sHead: (q.sHeadSeq ?? 5) * D, sStretch: q.sStretch, sOff: n > 1 ? Math.max(4, q.sOff) : q.sOff });
+  const noise = (q, n, rigid) => ({ sHead: (q.sHeadSeq ?? 5) * D, sStretch: rigid ? 5e-4 : q.sStretch, sOff: n > 1 ? Math.max(4, q.sOff) : q.sOff });
   const model = (v, seq, obs) => ({ pos: [v.e, 0, -v.n], seq, obs, sPos: v.seq.sPos, sAlt: Math.max(.15, Math.min(.6, v.seq.sPos)), sHead: v.seq.sHead * D, sTilt: (v.src === 'streetview' ? 1.5 : Math.max(2.5, v.tilt + 2)) * D, sAng: (v.src === 'streetview' ? .08 : v.pano ? .05 : .25) * D });
 
   /**
@@ -1710,7 +1756,7 @@ const Engine = (() => {
   }
   const kindOf = o => (o.type === 'Fenêtre' ? 'window' : 'panel');
 
-  return { bridge, diagnose, crossViews, neighbours, fetchViews, parse, organise, rankSeqs, firstView, solve, chain, hypotheses, place, MAX_VIEWS };
+  return { fuse, bridge, diagnose, crossViews, neighbours, fetchViews, parse, organise, rankSeqs, firstView, solve, chain, hypotheses, place, MAX_VIEWS };
 })();
 </script>
 <script>// Visionneuse interactive : glisser pour tourner, molette ou pincement pour zoomer, clic pour poser un coin, loupe.
@@ -1909,7 +1955,7 @@ const makeObject = type => {
 const isRef = o => o.type === 'Référence', need = o => (o.line ? 2 : 4), order = (o, p) => (o.line ? orderEnds(p) : orderCorners(p));
 
 /** Position de l'objet mesuré. */
-const placeOf = r => ({ lat: S.target.lat - r.centre[2] / 110574, lng: S.target.lng + r.centre[0] / (111320 * Math.cos(S.target.lat * D)) });
+const placeOf = r => ({ lat: S.target.lat - r.centre[2] / Solver.degree(S.target.lat)[1], lng: S.target.lng + r.centre[0] / Solver.degree(S.target.lat)[0] });
 
 /* ---------- Carte ---------- */
 const map = L.map('map', { maxZoom: 21, zoomControl: true }).setView([46.6, 2.4], 6);
@@ -2031,7 +2077,7 @@ const rank = () => { S.seqs = S.src === 'panoramax' ? Engine.rankSeqs(S.all) : S
 function recentre(ll) { S.target = { lat: ll.lat, lng: ll.lng }; for (const v of S.views.values()) Engine.place(v, S.target); rank(); targetMark?.setLatLng(ll); }
 
 /* ---------- Se déplacer dans la rue ---------- */
-const metres = (a, b) => Math.hypot((a.lng - b.lng) * 111320 * Math.cos(a.lat * D), (a.lat - b.lat) * 110574);
+const metres = (a, b) => Math.hypot((a.lng - b.lng) * Solver.degree(a.lat)[0], (a.lat - b.lat) * Solver.degree(a.lat)[1]);
 /** Charge la suite de la rue à mesure qu'on avance. */
 async function explore(ll) {
   if (running || S.exploring || S.fetched.some(c => metres(c, ll) < 14)) return;
@@ -2104,8 +2150,9 @@ async function searchGoogle(t) {
   }
   return [...seen.values()];
 }
+// sPos et sStretch : mesurés sur 7 façades vues par 2 à 5 passages (voir test/terrain.md), avec une réserve de prudence
 function googleSeq(views) {
-  const seq = { id: 'google', views, date: '', pano: true, noise: null, sPos: .3, sHead: 1, sHeadSeq: 1, sStretch: .04, sOff: 1 }; if (!views.length) return seq;
+  const seq = { id: 'google', views, date: '', pano: true, noise: null, sPos: .2, sHead: 1, sHeadSeq: 1, sStretch: .02, sOff: 1 }; if (!views.length) return seq;
   const a = seq.views.reduce((p, q) => (q.dist < p.dist ? q : p)); // rangées le long de la rue
   const far = seq.views.reduce((p, q) => (Math.hypot(q.e - a.e, q.n - a.n) > Math.hypot(p.e - a.e, p.n - a.n) ? q : p), a), ux = far.e - a.e, uy = far.n - a.n;
   seq.views.sort((p, q) => (p.e * ux + p.n * uy) - (q.e * ux + q.n * uy)).forEach((v, i) => { v.rank = i; v.seq = seq; }); return seq;
@@ -2250,7 +2297,7 @@ function accept(edit) {
   o.px[v.id] = (!edit && o.fine || 1 / viewer.focal()) * (matchMedia('(pointer:coarse)').matches ? 1.6 : 1); o.fine = 0;
   const rays = draft(v).map(toRay), c = centre(rays);
   // Objet pointé ailleurs que le point cliqué sur la carte : on ignore sa distance, le suivi essaiera donc plus large.
-  if (!Object.keys(o.obs).length && (angDiff(c.h, v.bearing) > 25 || v.dist > 25 || v.dist < 2.5)) { o.vague = true; recentre({ lat: v.lat + 9 * Math.cos(c.h * D) / 110574, lng: v.lng + 9 * Math.sin(c.h * D) / (111320 * Math.cos(v.lat * D)) }); }
+  if (!Object.keys(o.obs).length && (angDiff(c.h, v.bearing) > 25 || v.dist > 25 || v.dist < 2.5)) { o.vague = true; recentre({ lat: v.lat + 9 * Math.cos(c.h * D) / Solver.degree(v.lat)[1], lng: v.lng + 9 * Math.sin(c.h * D) / Solver.degree(v.lat)[0] }); }
   o.obs[v.id] = rays; delete o.auto[v.id]; delete o.rejected[v.id];
   // Corriger la vue de départ fausse tout ce qui en découle : on relance la recherche.
   if (edit && !wasAuto) for (const id of Object.keys(o.auto)) if (S.views.get(id).seq === v.seq) { delete o.obs[id]; delete o.auto[id]; delete o.draft[id]; }
@@ -2342,6 +2389,7 @@ function report(v, n) {
 /* ---------- Calcul ---------- */
 function compute() {
   S.fit = S.objects.some(o => Object.keys(o.obs).length) ? Engine.solve(S.objects, S.views, { target: true }) : null;
+  if (S.fit) S.fit.objects = S.fit.objects.map((r, k) => Engine.fuse(S.objects, k, S.views, S.fit));
   // Mesures séparées par série : le seul contrôle de l'échelle indépendant des hypothèses.
   S.bySeq = S.objects.map((o, k) => {
     const seqs = [...new Set(Object.keys(o.obs).map(id => S.views.get(id).seq))]; if (seqs.length < 2) return null;
@@ -2357,6 +2405,12 @@ async function findFault(me) {
   const o = object(), stop = {}; if (running || !o || Object.keys(o.obs).length < 2) return;
   try { const r = await Engine.diagnose(o, S.views, () => new Promise((ok, no) => setTimeout(() => (me === diagRun ? ok() : no(stop))))); if (me !== diagRun || !r) return; S.diag = { o, ...r }; } catch (e) { if (e !== stop) console.warn(e); return; }
   renderResults(); renderStrip(); renderBar(); renderMarks();
+}
+/** Photo pas encore traitée la plus en face de l'objet k : au moins 10° de mieux que celles déjà pointées, assez proche, de la même date si possible. */
+function frontal(o, k) {
+  const used = Object.keys(o.obs).map(id => S.views.get(id)), seqs = new Set(used.map(v => v.seq)), near = Math.min(...used.map(v => v.dist)), now = S.fit.objects[k].oblique;
+  const A = [...S.views.values()].filter(v => seqs.has(v.seq) && !o.obs[v.id] && !o.rejected[v.id] && v.dist >= 2 && v.dist < Math.max(30, 3 * near) && (v.pano || angDiff(v.azimuth, v.bearing) < v.fov / 2 - 5)).map(v => { const q = S.fit.predict(v, k); return { v, angle: q && q.facing > 0 ? Math.acos(Math.min(1, q.facing)) / D : 90, other: v.src === 'streetview' && !used.some(u => u.date === v.date) }; }).filter(a => a.angle < now - 10);
+  return A.sort((a, b) => a.other - b.other || Math.max(20, a.angle) - Math.max(20, b.angle) || a.v.dist - b.v.dist)[0] || null; // en deçà de 20°, la distance départage
 }
 const dropViews = (o, vs) => { for (const v of vs) { delete o.obs[v.id]; delete o.auto[v.id]; delete o.draft[v.id]; o.rejected[v.id] = true; } compute(); };
 function faultText(d) {
@@ -2428,6 +2482,11 @@ function fillBar(note) {
     if (!o.line && !p.length && hintFor(v) && n) { ok.hidden = false; ok.textContent = 'Le cadre blanc est bon (Entrée)'; ok.act = useHint; }
   }
 }
+/** Panoramax : ce que vaut la position des photos, première cause d'erreur sur la taille. */
+function gpsText(o) {
+  if (S.objects.some(isRef)) return ''; const C = new Set(Object.keys(o.obs).map(id => S.views.get(id).seq.gps)); if (C.has(undefined)) return '';
+  return C.has('cm') ? 'Photos situées au centimètre près : la meilleure qualité.' : C.has('pro') ? 'Photos situées par un GPS professionnel.' : 'Photos situées par un GPS ordinaire : la taille peut être fausse de 10 à 20 %. Une référence de taille connue corrige cela.';
+}
 const verdict = r => (r.relA <= .09 ? ['ok', 'Mesure précise'] : r.relA <= .2 ? ['ok', 'Mesure correcte'] : r.relA <= .4 ? ['warn', 'Ordre de grandeur'] : ['bad', 'Non concluant']);
 /** Mesure, minimum et maximum. Calculés sur les valeurs arrondies, pour que « mesure ± marge » retombe juste. */
 function rangeTable(rows) {
@@ -2464,9 +2523,14 @@ function renderResults() {
         if (parts) {
           parts.forEach(p => card.append(el('div', { className: 'mute', textContent: `Photos du ${p.q.date} : ${o.line ? `${fmt(p.r.height)} m` : `${fmt(p.r.width)} × ${fmt(p.r.height)} m, soit ${fmt(p.r.area)} m²`} (${p.n} vues)` })));
           const A = parts.map(p => (o.line ? 2 * Math.log(p.r.height) : Math.log(p.r.area))), gap = Math.max(...A) - Math.min(...A), lim = Math.hypot(...parts.slice(0, 2).map(p => p.r.relA));
-          card.append(el('p', { className: 'tag ' + (gap > lim ? 'bad' : 'ok'), textContent: gap > lim ? 'Les deux séries se contredisent : vérifiez les vignettes, ou l’objet a changé.' : 'Les séries de photos concordent.' }));
+          card.append(el('p', { className: 'tag ' + (gap > lim ? 'bad' : 'ok'), textContent: gap > lim ? 'Les séries se contredisent : vérifiez les vignettes. Sinon, l’objet a changé, ou le GPS d’une série est faux.' : r.fused > 1 ? 'Les séries concordent : la marge en tient compte.' : 'Les séries de photos concordent.' }));
         } else card.append(el('p', { className: 'mute', textContent: `${plural(n, 'vue')} · photos du ${[...new Set(Object.keys(o.obs).map(id => S.views.get(id).date))].join(', ')}` }));
-        if (r.oblique > 50) card.append(el('p', { className: 'tag warn', textContent: 'Vu très de biais : ajoutez une vue plus en face, la mesure sera plus sûre.' }));
+        const G = gpsText(o); if (G) card.append(el('p', { className: 'mute', textContent: G }));
+        if (r.oblique > 50 && !d) { // rien n'est faux : il manque seulement une vue de face, que l'on propose si elle existe
+          const f = frontal(o, k), deg = x => Math.round(x / 5) * 5;
+          card.append(el('p', { className: 'tag warn', textContent: 'Toutes vos vues sont prises de côté.' }), el('p', { className: 'mute', textContent: `Aucune n’est à retirer. La plus en face est à ${deg(r.oblique)}° de biais. ` + (f ? `Il existe une photo à ${deg(f.angle)}° : ajoutez-la, la mesure sera plus sûre.` : 'Il n’y a pas de photo mieux placée ici : la marge en tient compte.') }));
+          if (f) card.append(el('p', {}, el('button', { className: 'main', textContent: `Ouvrir la photo la plus en face (à ${fmt(f.v.dist, 0)} m)`, onclick: () => { S.cur = k; openView(f.v); } })));
+        }
       }
     }
     if (S.objects.length > 1) card.append(el('button', { className: 'link', textContent: k === S.cur ? 'Pointer' : 'Sélectionner', onclick: () => { select(k); } }), el('button', { className: 'link', textContent: 'Supprimer', onclick: () => { running = null; S.objects.splice(k, 1); S.thumbs.clear(); S.cur = 0; $('prog').hidden = true; compute(); S.objects.forEach((q, j) => Object.keys(q.obs).forEach(id => thumb(S.views.get(id), j))); sync(); } }));
@@ -2507,7 +2571,8 @@ function addObject(type) {
   say(type === 'Référence' ? 'Référence : cliquez ses 4 coins dans la photo, puis saisissez sa taille réelle ci-dessous. Tournez la vue ou changez de photo pour la trouver.' : type === 'Hauteur' ? 'Nouvelle hauteur : pointez le sommet, puis le pied juste en dessous.' : `${type === 'Fenêtre' ? 'Nouvelle fenêtre' : 'Nouveau panneau'} : pointez ses 4 coins. Vous pouvez changer de type avec les boutons Panneau, Fenêtre et Hauteur.`); openView(S.view || bestShared()); showCard();
 }
 $('addref').onclick = () => addObject('Référence');
-function otherSeq() { const used = new Set(S.objects.flatMap(o => Object.keys(o.obs).map(id => S.views.get(id).seq))); const o = object(); return S.seqs.find(q => !used.has(q) && !o?.tried?.includes(q.id)) || S.seqs.find(q => o && !o.tried?.includes(q.id) && !Object.keys(o.obs).some(id => S.views.get(id).seq === q)); }
+const passage = q => q.date + '|' + q.views[0].credit; // même jour, même contributeur : mêmes erreurs de GPS, donc un contrôle moins utile
+function otherSeq() { const used = new Set(S.objects.flatMap(o => Object.keys(o.obs).map(id => S.views.get(id).seq))); const o = object(), seen = new Set([...used].map(passage)); return S.seqs.find(q => !used.has(q) && !seen.has(passage(q)) && !o?.tried?.includes(q.id)) || S.seqs.find(q => !used.has(q) && !o?.tried?.includes(q.id)) || S.seqs.find(q => o && !o.tried?.includes(q.id) && !Object.keys(o.obs).some(id => S.views.get(id).seq === q)); }
 $('other').onclick = () => { if (manual()) return; const o = object(), q = nextSeq();
   if (q && o.line) { o.tried = [...(o.tried || []), q.id]; say(`Contrôle avec les photos du ${q.date} : pointez les 2 mêmes points, s'ils sont visibles.`); openView(Engine.crossViews(S.objects, S.cur, q, S.views).cands[0].v); } else if (q) control(q, true); else { say("Aucune autre série de photos ne montre cet objet sous un angle utilisable."); render(); } };
 
@@ -2529,5 +2594,6 @@ document.addEventListener('keyup', e => { if (e.code === 'Space' && manual() && 
 /*TEST*/
 })();
 </script>
+<script src="correction-streetview.js"></script>
 </body>
 </html>
