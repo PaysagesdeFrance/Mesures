@@ -675,6 +675,9 @@ aside{display:flex;flex-direction:column;min-height:0;border-right:1px solid var
 #top{flex:none;padding:14px 16px 10px;border-bottom:1px solid var(--line)}#body{flex:1;min-height:0;overflow:auto;padding:2px 16px 24px}
 #opts{margin-top:10px;font-size:14px}#opts h2{font-size:14px;margin:0 0 3px}#opts label{display:block;padding:2px 0}#opts input{margin:0 5px 0 0}#opts p{margin:4px 0 0}#key{flex:1;min-width:0;padding:5px 9px}
 main{position:relative;min-width:0;min-height:0;background:#222;overflow:hidden}
+.adv{background:#dff3e5;color:#0d6b31;border-radius:9px;padding:1px 7px;font-size:12px;font-weight:600;white-space:nowrap}
+#ruler{position:absolute;left:60px;right:172px;top:12px;z-index:1002;background:rgba(18,26,34,.92);color:#fff;border-radius:9px;padding:10px 13px}#rtext{margin-bottom:8px}#rtext b{color:var(--mark)}
+.ab.cad{box-shadow:0 0 0 3px #35d6ff}.ab{background:#ffc400;border:2px solid #17212b;border-radius:50%;font:700 12px/18px system-ui;text-align:center;color:#17212b;cursor:move}#map.rule{cursor:crosshair}#map.rule .leaflet-grab{cursor:crosshair}
 #version{flex:none;padding:5px 16px;border-top:1px solid var(--line);color:var(--mute);font-size:12px}
 h1{font-size:18px;margin:0 0 10px}h2{font-size:15px;margin:18px 0 6px}
 p{margin:6px 0}.mute{color:var(--mute);font-size:13px}
@@ -723,7 +726,7 @@ main{--mini:min(clamp(230px,29vw,440px),52dvh)}#map.mini{inset:auto auto 30px 12
 #legend{display:none;position:absolute;left:0;right:0;bottom:0;z-index:1000;background:#fffffff0;padding:4px 8px;font-size:12px;line-height:1.35;pointer-events:none}#map.mini #legend{display:flex;flex-wrap:wrap;gap:0 11px}#legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;background:#47515c}#legend .todo i{background:#f07800}#legend .on i{background:#158a43}
 .tg{border:4px solid var(--bad);border-radius:50%;background:#fff8}
 .cone{pointer-events:none}
-@media(max-width:800px){body{grid-template-columns:1fr;grid-template-rows:58dvh 1fr}main{order:-1}aside{display:block;overflow:auto;border-right:0}#body{overflow:visible}#map.mini{display:none}#tools,#nav{left:0}#guide{left:8px;right:8px;top:auto;bottom:22px;padding:7px 10px}.steps{font-size:13px;line-height:1.55}.steps .done{display:none}#bar{padding:8px 10px;font-size:14px}#bar .wide{display:none}h1{display:none}}
+@media(max-width:800px){body{grid-template-columns:1fr;grid-template-rows:58dvh 1fr}main{order:-1}aside{display:block;overflow:auto;border-right:0}#body{overflow:visible}#map.mini{display:none}#tools,#nav{left:0}#guide{left:8px;right:8px;top:auto;bottom:22px;padding:7px 10px}#ruler{left:8px;right:8px;top:auto;bottom:22px;font-size:14px}.steps{font-size:13px;line-height:1.55}.steps .done{display:none}#bar{padding:8px 10px;font-size:14px}#bar .wide{display:none}h1{display:none}}
 @media(max-height:560px){aside{display:block;overflow:auto}#body{overflow:visible}}
 </style>
 <link rel="stylesheet" href="correction-streetview.css">
@@ -736,8 +739,9 @@ main{--mini:min(clamp(230px,29vw,440px),52dvh)}#map.mini{inset:auto auto 30px 12
     <div id="kinds" role="group" aria-label="Objet à mesurer"><button type="button">Panneau</button><button type="button">Fenêtre</button><button type="button">Hauteur</button></div>
     <section id="opts" aria-labelledby="optsh">
       <h2 id="optsh">Réglages et source des images</h2>
-      <label><input type="radio" name="src" value="panoramax" checked> Panoramax (libre, automatique)</label>
-      <label><input type="radio" name="src" value="streetview"> Google Street View (pointage manuel)</label>
+      <label><input type="radio" name="src" value="panoramax" checked> Panoramax (libre, automatique) <span class="adv" id="adv-panoramax" hidden>conseillé</span></label>
+      <label><input type="radio" name="src" value="streetview"> Google Street View (pointage manuel) <span class="adv" id="adv-streetview" hidden>conseillé</span></label>
+      <p class="mute" id="advice" hidden></p>
       <label id="ctlrow"><input type="checkbox" id="ctl" checked> Contrôler avec une 2ᵉ série de photos</label>
       <div id="gkey" hidden>
         <div class="row nw"><input type="password" id="key" placeholder="Clé Google (facultative)" aria-label="Clé Google, facultative" autocomplete="off"><label title="Mémoriser la clé dans ce navigateur"><input type="checkbox" id="keep"> Mémoriser</label></div>
@@ -760,15 +764,17 @@ main{--mini:min(clamp(230px,29vw,440px),52dvh)}#map.mini{inset:auto auto 30px 12
     <div class="row">
       <button id="other">Contrôler avec d'autres photos</button>
       <button id="addref">Ajouter une référence</button>
+      <button id="addmap">Référence sur la photo aérienne</button>
     </div>
-    <p class="mute">Une référence est un objet rectangulaire dont vous connaissez la taille, visible dans les mêmes vues : porte, fenêtre, plaque d'immatriculation (0,52 × 0,11 m)… C'est ce qui réduit le plus la marge.</p>
+    <p class="mute">Une référence est un objet rectangulaire dont vous connaissez la taille, visible dans les mêmes vues : porte, fenêtre, plaque d'immatriculation (0,52 × 0,11 m)… C'est ce qui réduit le plus la marge. Aucun objet de taille connue ? Relevez une longueur sur la photo aérienne : une façade ou un mur de 12 à 20 m, dont les deux bouts se voient dans les photos.</p>
   </div>
   </div>
-  <footer id="version">Version 24 du 30 décembre 2026</footer>
+  <footer id="version">Version 25 du 30 décembre 2026</footer>
 </aside>
 <main>
   <div id="map"></div>
   <div id="guide"></div>
+  <div id="ruler" hidden><div id="rtext"></div><button class="main" id="rok" disabled>Utiliser</button> <button id="rno">Annuler</button></div>
   <div id="viewer" hidden>
     <div id="gsv" hidden></div>
     <div id="px"><canvas id="gl"></canvas></div><canvas id="ov"></canvas>
@@ -836,6 +842,7 @@ const Solver = (() => {
 
   const SIG_PLUMB = 1 * D;   // panneaux et fenêtres supposés d'aplomb, à 1° près
   const SIG_FACING = 40 * D; // très faible préférence pour un objet tourné vers les vues
+  const SIG_MAP = 15 * D, SIG_SPOT = 5; // paire de points : accord attendu entre la carte et la position annoncée des photos
   const SIG_TARGET = 3;      // précision du clic sur la carte (m), utilisée seulement avec une seule vue
 
   // Ordre des coins : haut gauche, haut droit, bas droit, bas gauche.
@@ -845,7 +852,8 @@ const Solver = (() => {
   };
 
   // Hauteur seule : un segment vertical (sommet, pied). C'est un rectangle dont on ne vise que l'axe ; sa largeur reste fixée à 1 m.
-  const outline = q => { if (!q.line) return corners(q); const v = mul(q.b, q.h / 2); return [add(q.c, v), sub(q.c, v)]; };
+  // Paire de points (line = 'pair') : deux points quelconques A et B, dont on connaît l'écart horizontal, relevé sur la photo aérienne. Ici, h ne sert pas.
+  const outline = q => { if (!q.line) return corners(q); if (q.line === 'pair') { const u = mul(q.a, q.w / 2); return [sub(q.c, u), add(q.c, u)]; } const v = mul(q.b, q.h / 2); return [add(q.c, v), sub(q.c, v)]; };
   const span = o => Math.acos(Math.min(1, dot(o[0], o[o.length === 2 ? 1 : 2]))); // taille angulaire
 
   const zeroView = () => [0, 0, 0, 0, 0, 0]; // rotation x, y, z ; déplacement x, y, z
@@ -879,7 +887,7 @@ const Solver = (() => {
     const camPos = (v, cv, cs) => { const d = sub(v.pos, pivot), k = 1 + cs[1]; return [pivot[0] + d[0] * k + cs[2] + cv[3], v.pos[1] + cv[4], pivot[2] + d[2] * k + cs[3] + cv[5]]; };
     const turn = (d, cv, cs) => rotate(rotate(d, [cv[0], cv[1], cv[2]]), [0, cs[0], 0]);
 
-    const pointed = (rect, g) => { const q = outline(rect); if (!g) return q; const d = rect.line ? rect.h : Math.hypot(rect.w, rect.h); return q.map((x, j) => add(x, add(mul(rect.a, g[2 * j] * d), mul(rect.b, g[2 * j + 1] * d)))); };
+    const pointed = (rect, g) => { const q = outline(rect); if (!g) return q; const d = rect.line === 'pair' ? rect.w : rect.line ? rect.h : Math.hypot(rect.w, rect.h); return q.map((x, j) => add(x, add(mul(rect.a, g[2 * j] * d), mul(rect.b, g[2 * j + 1] * d)))); };
     function fObs(o, rect, cv, cs, out, at, g) {
       const v = views[o.i], p = camPos(v, cv, cs), pts = pointed(rect, g);
       for (let j = 0; j < pts.length; j++) { // un segment laisse ses 4 dernières cases à zéro
@@ -890,6 +898,11 @@ const Solver = (() => {
     }
     function fRect(k, q, out, at) {
       const nrm = cross(q.a, q.b), K = specs[k].known, from = unit(sub(pivot, q.c));
+      if (q.line === 'pair') { // K.a, K.c : direction et milieu d'après la carte, simples garde-fous (le GPS des photos peut être décalé de plusieurs mètres)
+        const flat = Math.hypot(q.a[0], q.a[2]); out[at] = q.a[1] / .3; out[at + 1] = nrm[1] / SIG_PLUMB; out[at + 4] = 10 * Math.log(q.h);
+        out[at + 3] = K?.w ? Math.log(q.w * flat / K.w) / K.tol : 0; out[at + 2] = K?.a ? Math.atan2(q.a[0] * K.a[2] - q.a[2] * K.a[0], q.a[0] * K.a[0] + q.a[2] * K.a[2]) / SIG_MAP : 0;
+        out[at + 5] = K?.c ? (q.c[0] - K.c[0]) / SIG_SPOT : 0; out[at + 6] = K?.c ? (q.c[2] - K.c[2]) / SIG_SPOT : 0; return;
+      }
       out[at] = q.a[1] / SIG_PLUMB; out[at + 1] = nrm[1] / SIG_PLUMB;
       out[at + 2] = Math.acos(Math.max(-1, Math.min(1, dot(nrm, from)))) / SIG_FACING / 3;
       if (q.line) out[at + 2] = 2 * dot(q.a, from); // orientation sans effet : tournée vers les vues
@@ -956,7 +969,7 @@ const Solver = (() => {
     });
     const blank = () => ({ views: views.map(zeroView), seqs: seqs.map(zeroSeq), slop: groups.map(() => Array(8).fill(0)) });
     const shape = (s, i, k) => pointed(s.rects[k], s.slop[obs.find(o => o.i === i && o.k === k)?.g]);
-    return { n, m, blank, shape, nObs: 8 * obs.length, residuals, jacobian, step, camPos, turn, pivot, dof: Math.max(1, obs.reduce((c, o) => c + 2 * o.rays.length, 0) - specs.reduce((c, s) => c + (s.line ? 4 : 6), 0)) };
+    return { n, m, blank, shape, nObs: 8 * obs.length, residuals, jacobian, step, camPos, turn, pivot, dof: Math.max(1, obs.reduce((c, o) => c + 2 * o.rays.length, 0) - specs.reduce((c, s) => c + (s.line === true ? 4 : 6), 0)) };
   }
 
   const sq = r => { let c = 0; for (const x of r) c += x * x; return c; };
@@ -993,6 +1006,11 @@ const Solver = (() => {
   /** Plusieurs hypothèses de distance et d'orientation pour un rectangle. */
   function guesses(views, { id, known, line }, target) {
     const seen = views.filter(v => v.obs[id]);
+    if (line === 'pair') { // départ : la carte, et la même paire à la distance que donne sa taille apparente
+      const p = seen[0].pos, o = seen[0].obs[id], mid = unit(add(o[0], o[1])), a = known?.a || unit([o[1][0] - o[0][0], 0, o[1][2] - o[0][2]]), w = known?.w || 8, up = [0, 1, 0], out = [];
+      const far = w / Math.max(.05, Math.acos(Math.min(1, dot(o[0], o[1])))); if (known?.c) { const d = Math.hypot(known.c[0] - p[0], known.c[2] - p[2]); out.push({ line, c: [known.c[0], p[1] + d * mid[1] / Math.hypot(mid[0], mid[2]), known.c[2]], a, b: up, w, h: 1 }); }
+      for (const k of known ? [.6, 1] : [.5, 1, 2]) out.push({ line, c: add(p, mul(mid, far * k)), a, b: up, w, h: 1 }); return out;
+    }
     const rays = seen.map(v => unit(v.obs[id].reduce(add)));
     const A = [[1e-9, 0, 0], [0, 1e-9, 0], [0, 0, 1e-9]], B = [0, 0, 0];
     seen.forEach((v, i) => {
@@ -1030,7 +1048,8 @@ const Solver = (() => {
    * views : [{pos, seq, obs:[4 directions | null par objet], sAng, sHead, sTilt, sPos, sAlt}]
    * seqs  : [{sHead, sStretch, sOff}]
    * Objet « hauteur » : seulement 2 directions, le sommet puis le pied, et lines[k] = true.
-   * opts  : { lines:[bool], known:[{w,h,tol}|null], target:[x,y,z], slop:[[erreur de pointage par série, en part de la diagonale] par objet] } ; avec `target`, une seule vue suffit (résultat provisoire).
+   * Paire de points relevée sur la carte : 2 directions, A puis B, lines[k] = 'pair', known = { w : écart horizontal, tol, a : direction A vers B, c : milieu }.
+   * opts  : { lines:[bool | 'pair'], known:[{w,h,tol}|null], target:[x,y,z], slop:[[erreur de pointage par série, en part de la diagonale] par objet] } ; avec `target`, une seule vue suffit (résultat provisoire).
    */
   function solve(views, seqs, nObj, opts = {}) {
     const need = opts.target ? 1 : 2, usable = [];
@@ -1039,7 +1058,7 @@ const Solver = (() => {
     if (!usable.length) return result;
     const idx = views.map((_, i) => i).filter(i => usable.some(k => views[i].obs[k]));
     const vs = idx.map(i => views[i]);
-    const spec = k => ({ id: k, known: opts.known?.[k] || null, line: !!opts.lines?.[k] });
+    const spec = k => ({ id: k, known: opts.known?.[k] || null, line: opts.lines?.[k] || false });
 
     // Départ : chaque objet seul, sur 3 vues bien écartées, avec plusieurs hypothèses.
     const starts = usable.map(k => {
@@ -1068,7 +1087,8 @@ const Solver = (() => {
         distance: Math.min(...on.map(v => norm(sub(q.c, v.pos)))),
         oblique: q.line ? 0 : Math.min(...on.map(v => { const d = sub(v.pos, q.c), m = cross(q.a, q.b); return Math.acos(Math.min(1, Math.abs(d[0] * m[0] + d[2] * m[2]) / Math.hypot(d[0], d[2]) / Math.hypot(m[0], m[2]))) / D; })), // vue la moins de biais, en degrés
       };
-      if (q.line) Object.assign(result.objects[k], { line: true, width: null, area: null, relW: null, relA: 2 * result.objects[k].relH }); // relA : même échelle de qualité qu'une surface
+      if (q.line === 'pair') Object.assign(result.objects[k], { line: 'pair', width: q.w * Math.hypot(q.a[0], q.a[2]), height: null, area: null, relH: null, relA: 2 * result.objects[k].relW });
+      else if (q.line) Object.assign(result.objects[k], { line: true, width: null, area: null, relW: null, relA: 2 * result.objects[k].relH }); // relA : même échelle de qualité qu'une surface
     });
     result.baseline = Math.max(0, ...vs.flatMap((v, i) => vs.slice(i + 1).map(w => norm(sub(v.pos, w.pos)))));
     result.misfit = Math.sqrt(fit.cost / P.dof); result.cost = fit.cost;
@@ -1584,12 +1604,28 @@ const Engine = (() => {
       Math.min(.05, Math.hypot(...e) / e.length));
   }
 
+  /** Paire de points relevée sur la photo aérienne (o.ends), dans le repère de calcul des vues. */
+  function fromMap(o, v) {
+    if (!o.ends) return o.known || null; const [X, Z] = Solver.degree(v.lat), [a, b] = o.ends.map(q => [v.e + (q.lng - v.lng) * X, 0, -(v.n + (q.lat - v.lat) * Z)]), w = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    return { w, h: null, tol: near(o) / w, a: [(b[0] - a[0]) / w, 0, (b[2] - a[2]) / w], c: [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2] };
+  }
+  const kind = o => (o.pair ? 'pair' : !!o.line), near = o => (o.cad ? .3 : .6); // précision (m) d'une longueur relevée entre deux murs du cadastre, ou librement sur la photo aérienne, où les toits penchent : voir test/terrain.md
+  /** Marge à attendre sur la surface d'un objet au point visé, si les séries concordent : meilleure hypothèse pour choisir entre Panoramax et Street View. */
+  function outlook(seqs) {
+    const by = new Map();
+    for (const q of seqs) {
+      const n = q.views.filter(v => v.dist >= 2 && v.dist < 25 && (v.pano || angDiff(v.azimuth, v.bearing) < v.fov / 2)).length; if (n < 3) continue;
+      const key = q.date + '|' + q.views[0].credit, rank = { cm: 0, pro: 1, libre: 2 }; if (!by.has(key) || rank[q.gps] < rank[by.get(key)]) by.set(key, q.gps);
+    }
+    const all = [...by.values()], best = ['cm', 'pro', 'libre'].find(g => all.includes(g)); if (!best) return null;
+    const parts = all.filter(g => g === best).slice(0, 2).map(g => ({ x: 0, m: .012, scale: SCALE[g] })); return { gps: best, passes: parts.length, relA: 2 * Solver.fuse(parts).half };
+  }
   /** Lance le calcul à partir des coins validés. objects : [{obs: {idVue: [4 directions]}, known, px: {idVue: taille d'un pixel}}] */
   function solve(objects, viewById, opts = {}) {
     const ids = [...new Set(objects.flatMap(o => Object.keys(o.obs)))], views = ids.map(id => viewById.get(id)), seqs = [...new Set(views.map(v => v.seq))];
     const slop = objects.map(o => seqs.map(q => clickError(o, q, viewById)));
     const V = views.map(v => model(v, seqs.indexOf(v.seq), objects.map(o => o.obs[v.id] || null)));
-    const r = Solver.solve(V, seqs.map(q => noise(q, seqs.length, opts.rigid)), objects.length, { lines: objects.map(o => !!o.line), known: objects.map(o => o.known || null), slop, target: opts.target ? [0, 0, 0] : null });
+    const r = Solver.solve(V, seqs.map(q => noise(q, seqs.length, opts.rigid)), objects.length, { lines: objects.map(kind), known: objects.map(o => fromMap(o, views[0])), slop, target: opts.target ? [0, 0, 0] : null });
     const out = { ...r, byView: new Map(ids.map((id, i) => [id, r.views[i]])), seqList: seqs, seqFit: r.seqs };
     out.predict = (view, k) => { if (!r.predict) return null; const at = ids.indexOf(view.id), q = seqs.indexOf(view.seq); return at >= 0 ? r.predict(V[at], k, at) : r.predict(model(view, q < 0 ? 99 : q, []), k, -1); };
     return out;
@@ -1618,7 +1654,7 @@ const Engine = (() => {
   /** Vue en contradiction avec les autres (voir Solver.diagnose), pour un seul objet. Dates comparées : celle de la photo dans Street View, la série dans Panoramax. */
   async function diagnose(o, viewById, pause) {
     const views = Object.keys(o.obs).map(id => viewById.get(id)), seqs = [...new Set(views.map(v => v.seq))];
-    const r = await Solver.diagnose(views.map(v => model(v, seqs.indexOf(v.seq), [o.obs[v.id]])), seqs.map(q => noise(q, seqs.length)), { lines: [!!o.line], known: [o.known || null], slop: [seqs.map(q => clickError(o, q, viewById))] }, views.map(v => (v.src === 'streetview' ? v.date : v.seq.id)), pause);
+    const r = await Solver.diagnose(views.map(v => model(v, seqs.indexOf(v.seq), [o.obs[v.id]])), seqs.map(q => noise(q, seqs.length)), { lines: [kind(o)], known: [fromMap(o, views[0])], slop: [seqs.map(q => clickError(o, q, viewById))] }, views.map(v => (v.src === 'streetview' ? v.date : v.seq.id)), pause);
     return r && { why: r.why, views: r.ids.map(i => views[i]) };
   }
   const noise = (q, n, rigid) => ({ sHead: (q.sHeadSeq ?? 5) * D, sStretch: rigid ? 5e-4 : q.sStretch, sOff: n > 1 ? Math.max(4, q.sOff) : q.sOff });
@@ -1756,7 +1792,7 @@ const Engine = (() => {
   }
   const kindOf = o => (o.type === 'Fenêtre' ? 'window' : 'panel');
 
-  return { fuse, bridge, diagnose, crossViews, neighbours, fetchViews, parse, organise, rankSeqs, firstView, solve, chain, hypotheses, place, MAX_VIEWS };
+  return { near, outlook, fuse, bridge, diagnose, crossViews, neighbours, fetchViews, parse, organise, rankSeqs, firstView, solve, chain, hypotheses, place, MAX_VIEWS };
 })();
 </script>
 <script>// Visionneuse interactive : glisser pour tourner, molette ou pincement pour zoomer, clic pour poser un coin, loupe.
@@ -1883,7 +1919,7 @@ class Viewer {
       c.setLineDash([]); return s;
     };
     for (const o of this.others) { const s = poly(o.pts, '#8fd3ff'); if (s[0]) this.text(c, o.name, s[0][0], s[0][1] - 6, '#8fd3ff'); }
-    if (this.hint) poly(this.hint, '#fff', [8, 6]);
+    if (this.hint) { const s = poly(this.hint, '#fff', [8, 6]); this.tags?.forEach((t, i) => s[i] && this.points.length <= i && this.text(c, t, s[i][0] + 10, s[i][1] - 10, '#fff')); }
     const full = this.points.length === this.need;
     if (!full && this.points.length) this.draft(c, w, h);
     // Trait continu vert : le rectangle commun à toutes les vues. Pointillé jaune, par-dessus : le tracé propre à cette photo. Deux couleurs, car ils se superposent souvent.
@@ -1891,7 +1927,7 @@ class Viewer {
     if (full && this.common) poly(this.common, '#2fe07a');
     if (full) poly(this.points, '#ffc400', [7, 8]);
     at.forEach((q, i) => {
-      if (!q) return; c.beginPath(); c.arc(q[0], q[1], 7, 0, 7); c.lineWidth = 4.5; c.strokeStyle = '#000a'; c.stroke(); c.lineWidth = 2.2; c.strokeStyle = i === this.sel ? '#fff' : '#ffc400'; c.stroke();
+      if (!q) return; c.beginPath(); c.arc(q[0], q[1], 7, 0, 7); c.lineWidth = 4.5; c.strokeStyle = '#000a'; c.stroke(); c.lineWidth = 2.2; c.strokeStyle = i === this.sel ? '#fff' : '#ffc400'; c.stroke(); if (this.tags?.[i]) this.text(c, this.tags[i], q[0] + 10, q[1] - 10, '#ffc400');
     });
     if (this.ptr && !this.remote) this.loupe(c, g, dpr, w, h, tx);
   }
@@ -1952,7 +1988,7 @@ const makeObject = type => {
   let n = 1; while (S.objects.some(o => o.name === `${type} ${n}`)) n++;
   return { type, name: `${type} ${n}`, obs: {}, auto: {}, rejected: {}, draft: {}, px: {}, known: null, line: type === 'Hauteur' };
 };
-const isRef = o => o.type === 'Référence', need = o => (o.line ? 2 : 4), order = (o, p) => (o.line ? orderEnds(p) : orderCorners(p));
+const isRef = o => o.type === 'Référence', need = o => (o.line ? 2 : 4), order = (o, p) => (o.pair ? orderPair(o, p) : o.line ? orderEnds(p) : orderCorners(p)); // o.pair : référence relevée sur la photo aérienne, deux points A et B
 
 /** Position de l'objet mesuré. */
 const placeOf = r => ({ lat: S.target.lat - r.centre[2] / Solver.degree(S.target.lat)[1], lng: S.target.lng + r.centre[0] / Solver.degree(S.target.lat)[0] });
@@ -1963,16 +1999,18 @@ const wmts = (layer, format) => L.tileLayer(`https://data.geopf.fr/wmts?SERVICE=
 const plan = wmts('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'image/png'), photo = wmts('ORTHOIMAGERY.ORTHOPHOTOS', 'image/jpeg').addTo(map);
 L.control.layers({ Plan: plan, 'Photo aérienne': photo }, null, { collapsed: false }).addTo(map);
 $('map').append(el('div', { id: 'legend' }));
+let ruler = null; // relevé en cours sur la photo aérienne : { ends : [A, B], main : objet mesuré, layer }
 const marks = L.layerGroup().addTo(map); let targetMark = null, cone = null;
 map.on('click', e => {
+  if (ruler) return rule(e.latlng);
   if ($('map').classList.contains('mini')) return goTo(e.latlng);
   if (map.getZoom() < 16) { map.setView(e.latlng, 19); return say("Cliquez maintenant à l'endroit exact du panneau ou de la fenêtre."); }
   setTarget(e.latlng);
 });
-function showMap() { S.goal = null; $('viewer').hidden = true; $('map').classList.remove('mini'); map.keyboard.enable(); S.view = null; map.invalidateSize(); if (S.target) map.setView(S.target, Math.max(19, map.getZoom())); renderMarks(); renderStrip(); renderGuide(); }
+function showMap() { endRuler(); S.goal = null; $('viewer').hidden = true; $('map').classList.remove('mini'); map.keyboard.enable(); S.view = null; map.invalidateSize(); if (S.target) map.setView(S.target, Math.max(19, map.getZoom())); renderMarks(); renderStrip(); renderGuide(); }
 function miniMap() { if (!$('map').classList.contains('mini')) { $('map').classList.add('mini'); map.keyboard.disable(); $('map').blur(); map.invalidateSize(); } if (S.view) map.setView([S.view.lat, S.view.lng], 19, { animate: false }); renderMarks(); }
 function renderMarks() {
-  marks.clearLayers(); const mini = $('map').classList.contains('mini'), o = object(), next = todoViews(), count = o ? Object.keys(o.obs).length : 0;
+  marks.clearLayers(); if (ruler) return; const mini = $('map').classList.contains('mini'), o = object(), next = todoViews(), count = o ? Object.keys(o.obs).length : 0;
   for (const v of S.views.values()) {
     if (S.view ? Math.hypot(v.e - S.view.e, v.n - S.view.n) > 45 : v.dist > 40) continue;
     const cur = v === S.view, wrong = S.diag?.o === o && S.diag.views.includes(v), on = !!o?.obs[v.id] && !wrong, todo = wrong || next.includes(v), px = cur ? 22 : on || todo ? 18 : 13;
@@ -2037,18 +2075,18 @@ function useSource(src, auto = false) {
 }
 async function setTarget(ll, sure = false) {
   if (!sure && !discard()) return; const job = ++S.job; running = null; if (S.auto) useSource('panoramax');
-  Object.assign(S, { target: { lat: ll.lat, lng: ll.lng }, seqs: [], fetched: [], goal: null, check: null, views: new Map(), view: null, objects: [], cur: 0, fit: null, thumbs: new Map() });
+  Object.assign(S, { target: { lat: ll.lat, lng: ll.lng }, seqs: [], fetched: [], goal: null, check: null, views: new Map(), view: null, objects: [], cur: 0, fit: null, thumbs: new Map(), advice: null }); renderAdvice();
   const type = kind; S.objects.push(makeObject(type)); pano?.clear();
   if (targetMark) targetMark.remove(); targetMark = L.marker(ll, { icon: L.divIcon({ className: 'tg', iconSize: [22, 22] }), interactive: false }).addTo(map);
   render(); say('Recherche des photos…'); $('prog').hidden = false; $('prog').removeAttribute('value');
   try {
     const found = S.src === 'panoramax' ? await Engine.fetchViews(S.target) : await searchGoogle(S.target);
     if (job !== S.job) return;
-    S.fetched.push(S.target); merge(found);
+    S.fetched.push(S.target); merge(found); if (S.src === 'panoramax') { S.advice = { px: Engine.outlook(S.all) }; renderAdvice(); } else compareSources(job, !found.length);
     if (!S.seqs.length && S.src === 'panoramax') { // pas de photos libres ici : on passe à Street View
       useSource('streetview', true); S.views = new Map(); say('Pas assez de photos Panoramax ici : recherche dans Street View…');
       const other = await searchGoogle(S.target).catch(e => { throw new Error(`Pas assez de photos Panoramax ici, et Street View n'a pas répondu : ${e.message}`); });
-      if (job !== S.job) return; merge(other);
+      if (job !== S.job) return; merge(other); if (!S.seqs.length) S.advice = null; renderAdvice();
     }
     if (!S.seqs.length) return say(`${S.auto ? "Ni Panoramax ni Street View n'ont" : "Street View n'a pas"} assez de photos ici. Essayez un point plus proche de la rue.`, true);
     say((S.auto ? 'Pas assez de photos Panoramax ici : passage à Street View. ' : '') + (S.src === 'panoramax' ? (type === 'Hauteur' ? 'Photos trouvées. Cliquez sur le sommet puis sur le pied, dans 3 à 5 vues.' : 'Photos trouvées. Cliquez sur les 4 coins : l’objet sera ensuite cherché automatiquement dans les photos voisines.') : `Vues trouvées. Pointez ${type === 'Hauteur' ? 'le sommet et le pied' : 'les 4 coins'} dans 3 à 5 vues.` + (gkey ? '' : ' Sans clé, Google affiche ses photos en négatif, avec un avertissement : cliquez sur OK pour le fermer.')));
@@ -2061,7 +2099,7 @@ const discard = () => !S.objects.some(o => Object.keys(o.obs).length || Object.v
 /** Remise à zéro : retour à l'état d'ouverture. Les réglages et l'endroit de la carte sont gardés. */
 $('raz').onclick = () => {
   if (!discard()) return; if (S.auto) useSource('panoramax');
-  S.job++; running = null; Object.assign(S, { target: null, seqs: [], fetched: [], check: null, views: new Map(), objects: [], cur: 0, fit: null, thumbs: new Map() });
+  S.job++; running = null; Object.assign(S, { target: null, seqs: [], fetched: [], check: null, views: new Map(), objects: [], cur: 0, fit: null, thumbs: new Map(), advice: null }); renderAdvice();
   targetMark?.remove(); targetMark = null; pano?.clear(); clearTimeout(timer); options = []; hideSugg(); $('q').value = ''; $('prog').hidden = true; $('nav').classList.remove('busy');
   showMap(); render(); say(START); $('body').scrollTop = 0; $('q').focus();
 };
@@ -2194,7 +2232,7 @@ function boot() {
   viewer.onDrag = endZoom; viewer.corner = () => { const m = $('map'); return m.classList.contains('mini') && m.offsetWidth ? [m.offsetLeft + m.offsetWidth, m.offsetTop] : null; };
 }
 const draft = v => { const o = object(); return o.draft[v.id] ||= o.obs[v.id] ? o.obs[v.id].map(Solver.angles) : []; };
-const hintFor = v => { const o = object(); if (Object.keys(o.obs).length < 2 && !(isRef(o) && o.known)) return null; if (!S.fit?.seqList.includes(v.seq)) return null; const p = S.fit?.predict(v, S.cur); return p && p.facing > .1 ? p.rays.map(Solver.angles) : null; }; // fiable à partir de deux vues
+const hintFor = v => { const o = object(); if (o.pair && !Object.keys(o.obs).length) return fromAbove(o, v); if (Object.keys(o.obs).length < 2 && !(isRef(o) && o.known)) return null; if (!S.fit?.seqList.includes(v.seq)) return null; const p = S.fit?.predict(v, S.cur); return p && p.facing > .1 ? p.rays.map(Solver.angles) : null; }; // fiable à partir de deux vues
 
 /** walking : on vient d'une photo voisine, le regard garde sa direction (ou suit l'objet mesuré s'il était à l'écran). */
 async function openView(v, { walking = false, heading } = {}) {
@@ -2231,7 +2269,7 @@ function guess(v) { const h = hintFor(v); return h && Solver.align(h, draft(v), 
 function sync() {
   const v = S.view, o = object();
   if (v && viewer) {
-    viewer.points = draft(v); viewer.need = need(o); viewer.placing = viewer.points.length < need(o);
+    viewer.points = draft(v); viewer.need = need(o); viewer.tags = o.pair ? ['A', 'B'] : null; viewer.placing = viewer.points.length < need(o);
     viewer.others = S.objects.filter(q => q !== o && q.obs[v.id]).map(q => ({ name: q.name, pts: q.obs[v.id].map(Solver.angles) }));
     viewer.hint = viewer.placing ? guess(v) : null; showCommon();
   }
@@ -2288,7 +2326,7 @@ const small = () => { const s = draft(S.view).map(q => viewer.toScreen(q)), e = 
 function preAim(p) { const q = guess(S.view)?.[p.length]; if (q) google_.look(q.h, q.p); }
 function edited() {
   const p = draft(S.view), q = object(); if (p.length < need(q)) return sync();
-  const o = q.line ? orderEnds(p) : orderCorners(p); if (!o) { sync(); return renderBar(q.line ? 'Le pied doit être juste en dessous du sommet.' : 'Ces 4 points ne forment plus un rectangle.'); }
+  const o = order(q, p); if (!o) { sync(); return renderBar(q.line ? 'Le pied doit être juste en dessous du sommet.' : 'Ces 4 points ne forment plus un rectangle.'); }
   object().draft[S.view.id] = o; if (S.check === S.view.id) return sync(); accept(true);
 }
 function accept(edit) {
@@ -2297,7 +2335,7 @@ function accept(edit) {
   o.px[v.id] = (!edit && o.fine || 1 / viewer.focal()) * (matchMedia('(pointer:coarse)').matches ? 1.6 : 1); o.fine = 0;
   const rays = draft(v).map(toRay), c = centre(rays);
   // Objet pointé ailleurs que le point cliqué sur la carte : on ignore sa distance, le suivi essaiera donc plus large.
-  if (!Object.keys(o.obs).length && (angDiff(c.h, v.bearing) > 25 || v.dist > 25 || v.dist < 2.5)) { o.vague = true; recentre({ lat: v.lat + 9 * Math.cos(c.h * D) / Solver.degree(v.lat)[1], lng: v.lng + 9 * Math.sin(c.h * D) / Solver.degree(v.lat)[0] }); }
+  if (!o.pair && !Object.keys(o.obs).length && (angDiff(c.h, v.bearing) > 25 || v.dist > 25 || v.dist < 2.5)) { o.vague = true; recentre({ lat: v.lat + 9 * Math.cos(c.h * D) / Solver.degree(v.lat)[1], lng: v.lng + 9 * Math.sin(c.h * D) / Solver.degree(v.lat)[0] }); }
   o.obs[v.id] = rays; delete o.auto[v.id]; delete o.rejected[v.id];
   // Corriger la vue de départ fausse tout ce qui en découle : on relance la recherche.
   if (edit && !wasAuto) for (const id of Object.keys(o.auto)) if (S.views.get(id).seq === v.seq) { delete o.obs[id]; delete o.auto[id]; delete o.draft[id]; }
@@ -2322,13 +2360,14 @@ function fits(o, A, near, v) {
 /** Vues à traiter, en orange sur la petite carte : la vue ouverte si elle convient, puis celles que la page proposera, jusqu'à 5 vues en tout. */
 function todoViews() {
   const o = object(), cur = S.view; if (!o || !cur) return [];
+  if (o.pair) { const n = Object.keys(o.obs).length, next = pairViews(o); return n > 2 ? [] : [...(!o.obs[cur.id] && next.includes(cur) ? [cur] : []), ...next.filter(v => v !== cur)].slice(0, 3 - n); }
   const A = [...S.views.values()].filter(v => o.obs[v.id] && v.seq === cur.seq), n = A.length, auto = !manual() && !o.line; if (n >= 5 || (auto && n >= 3)) return []; // Panoramax : les autres vues sont trouvées automatiquement
   if (!n || (fits(o, A, Math.max(4, Math.min(...A.map(v => v.dist))), cur) && cur.date === A[0].date)) A.push(cur);
   while (!auto && A.length < 5) { const v = nextView(o, A); if (!v) break; A.push(v); }
   return A.slice(n);
 }
 function nextManual() {
-  const o = object(), done = [...S.views.values()].filter(v => o.obs[v.id] && v.seq === S.view.seq), r = S.fit?.objects[S.cur];
+  if (object().pair) return nextPair(); const o = object(), done = [...S.views.values()].filter(v => o.obs[v.id] && v.seq === S.view.seq), r = S.fit?.objects[S.cur];
   if (o.line && done.length > 1 && r?.relH < .3 && Math.hypot(r.centre[0], r.centre[2]) > 3) { recentre(placeOf(r)); compute(); } // la distance est maintenant connue
   if (o.line) say(done.length < 2 ? 'Pointez les 2 mêmes points dans cette autre vue.' : done.length < 5 ? `Hauteur mesurée dans ${done.length} vues. ${done.length < 3 ? 'Ajoutez-en au moins une.' : 'Vous pouvez vous arrêter là, ou continuer pour plus de précision.'}` : `Hauteur mesurée dans ${done.length} vues : c'est suffisant.`);
   sync();
@@ -2423,24 +2462,25 @@ function faultText(d) {
 
 /* ---------- Vignettes de contrôle ---------- */
 /** Bande verticale autour d'une hauteur, pour la montrer en vignette. */
-function strip(rays) {
+function strip(rays, pair) {
+  if (pair) { const [a, b] = rays, t = [0, .2 * Math.hypot(...Solver.sub(a, b)), 0]; return [Solver.add(a, t), Solver.add(b, t), Solver.sub(b, t), Solver.sub(a, t)].map(Solver.unit); }
   const [a, b] = rays.map(d => d.map(x => x / Math.hypot(d[0], d[2]))), h = centre(rays).h * D, w = .3 * (a[1] - b[1]), t = [w * Math.cos(h), 0, w * Math.sin(h)];
   return [Solver.sub(a, t), Solver.add(a, t), Solver.add(b, t), Solver.sub(b, t)].map(Solver.unit);
 }
 function thumb(v, k) {
-  const o = S.objects[k], M = Tracker.homography(o.line ? strip(o.obs[v.id]) : o.obs[v.id]); if (!M || !pano.ready(v)) return;
+  const o = S.objects[k], M = Tracker.homography(o.line ? strip(o.obs[v.id], o.pair) : o.obs[v.id]); if (!M || !pano.ready(v)) return;
   const n = 128, G = o.type === 'Fenêtre' ? 2.1 : 1.4, // une fenêtre se reconnaît à ses voisines
      r = S.fit?.objects[k], q = pano.pixels(v, Tracker.grow(M, G), n), im = new ImageData(n, n);
   for (let y = 0; y < n; y++) im.data.set(q.subarray(4 * n * (n - 1 - y), 4 * n * (n - y)), 4 * n * y);
   const c = el('canvas', { width: n, height: n }), x = c.getContext('2d'), a = n / 2 * (1 - 1 / G); x.putImageData(im, 0, 0);
-  x.lineWidth = 2; x.strokeStyle = '#ffc400'; if (o.line) { x.beginPath(); x.moveTo(n / 2, a); x.lineTo(n / 2, n - a); for (const y of [a, n - a]) { x.moveTo(n * .36, y); x.lineTo(n * .64, y); } x.stroke(); } else x.strokeRect(a, a, n - 2 * a, n - 2 * a);
+  x.lineWidth = 2; x.strokeStyle = '#ffc400'; if (o.pair) { x.beginPath(); x.moveTo(a, n / 2); x.lineTo(n - a, n / 2); for (const q of [a, n - a]) { x.moveTo(q, n * .4); x.lineTo(q, n * .6); } x.stroke(); } else if (o.line) { x.beginPath(); x.moveTo(n / 2, a); x.lineTo(n / 2, n - a); for (const y of [a, n - a]) { x.moveTo(n * .36, y); x.lineTo(n * .64, y); } x.stroke(); } else x.strokeRect(a, a, n - 2 * a, n - 2 * a);
   S.thumbs.set(k + v.id, c); renderStrip();
 }
 function renderStrip() {
   const o = object(), ids = o ? Object.keys(o.obs) : [], box = $('strip'); $('review').hidden = !ids.length; box.replaceChildren();
   const vs = ids.map(id => S.views.get(id)).sort((a, b) => (a.seq === b.seq ? a.rank - b.rank : a.seq.date < b.seq.date ? 1 : -1));
   vs.forEach(v => {
-    const c = S.thumbs.get(S.cur + v.id), a = o.auto[v.id], r = S.fit?.objects[S.cur], ar = o.line ? .6 : Math.max(.6, Math.min(2.6, r ? r.width / r.height : 1)), fit = S.fit?.byView.get(v.id), odd = (fit && fit.errRel > .03) || (S.diag?.o === o && S.diag.views.includes(v));
+    const c = S.thumbs.get(S.cur + v.id), a = o.auto[v.id], r = S.fit?.objects[S.cur], ar = o.pair ? 1.6 : o.line ? .6 : Math.max(.6, Math.min(2.6, r ? r.width / r.height : 1)), fit = S.fit?.byView.get(v.id), odd = (fit && fit.errRel > .03) || (S.diag?.o === o && S.diag.views.includes(v));
     const b = el('button', { className: 'th' + (v === S.view ? ' cur' : '') + (a?.doubt || odd ? ' doubt' : ''), title: a ? 'Trouvée automatiquement : toucher pour vérifier ou corriger' : 'Pointée par vous : toucher pour corriger', onclick: () => openView(v) });
     if (c) { c.style.width = 76 * ar + 'px'; b.append(c); } else { b.style.cssText = 'color:#fff;line-height:1.3;padding:6px 10px;font-size:13px'; b.append(`Vue à ${fmt(v.dist, 0)} m`, el('br'), v.date); }
     box.append(el('div', { className: 'cell' }, b, el('button', { className: 'x', textContent: '✕', ariaLabel: 'Écarter cette vue', onclick: () => { dropViews(o, [v]); sync(); } }), el('div', { className: 'lab', textContent: a ? (a.doubt || odd ? 'à vérifier' : 'auto') : 'par vous' })));
@@ -2452,13 +2492,13 @@ function renderStrip() {
 function stepList(now, { p = 0, n = 0, word = null } = {}) {
   const o = object() || { type: kind, line: kind === 'Hauteur' }, of = { Panneau: 'du panneau', Fenêtre: 'de la fenêtre', Référence: 'de la référence' }[o.type] || 'de l’objet', b = textContent => el('b', { textContent });
   const aim = word && [`Amenez la croix sur le ${o.line ? '' : 'coin '}`, b(word), ' et validez'], wide = textContent => el('span', { className: 'wide', textContent });
-  const first = o.line ? ['Zoomez en gardant tout l’objet à l’écran'] : aim && !p ? [...aim, ' : la vue zoome'] : ['Cliquez un premier coin : la vue zoome au maximum'];
-  const rest = aim && (p || o.line) ? aim : o.line ? ['Cliquez le sommet, puis le pied juste en dessous'] : [`${p < 2 ? 'Recliquez-le pour l’ajuster, puis les 3 autres' : 'Cliquez les autres coins'} en faisant le tour ${of}`, wide(' (souris au bord : la photo défile)')];
+  const first = o.pair ? ['Repérez les extrémités A et B choisies sur la photo aérienne'] : o.line ? ['Zoomez en gardant tout l’objet à l’écran'] : aim && !p ? [...aim, ' : la vue zoome'] : ['Cliquez un premier coin : la vue zoome au maximum'];
+  const rest = aim && (p || o.line) ? aim : o.pair ? ['Cliquez A, puis B : les mêmes points que sur la photo aérienne'] : o.line ? ['Cliquez le sommet, puis le pied juste en dessous'] : [`${p < 2 ? 'Recliquez-le pour l’ajuster, puis les 3 autres' : 'Cliquez les autres coins'} en faisant le tour ${of}`, wide(' (souris au bord : la photo défile)')];
   const list = [['Cherchez une adresse'], [`Cliquez sur la carte à l’endroit ${of}`], ['Orientez la vue', wide(' (les flèches au sol font avancer)')], first, p || (word !== null && o.line) ? [...rest, ' ', b(`${p}/${need(o)}`)] : rest];
-  if (S.src === 'streetview' || o.line) list.push([n ? `Recommencez dans 3 à 5 vues : vue ${n + 1}` : 'Recommencez dans 3 à 5 vues']);
-  return el('ol', { className: 'steps' }, ...list.map((t, i) => { const k = i + 1; return el('li', { className: k < now ? 'done' : k === now ? 'on' : '', hidden: n > 0 && k < (o.line ? 5 : 4) }, el('span', { className: 'nb' }, el('i', { textContent: k < now ? '✓' : k }), t[0].split(' ')[0]), t[0].slice(t[0].indexOf(' ')), ...t.slice(1)); })); // le numéro reste collé au premier mot
+  const many = o.pair ? '3 vues' : '3 à 5 vues'; if (S.src === 'streetview' || o.line) list.push([n ? `Recommencez dans ${many} : vue ${n + 1}` : `Recommencez dans ${many}`]);
+  return el('ol', { className: 'steps' }, ...list.map((t, i) => { const k = i + 1; return el('li', { className: k < now ? 'done' : k === now ? 'on' : '', hidden: k < (n > 0 ? (o.line ? 5 : 4) : o.pair ? 4 : 0) }, el('span', { className: 'nb' }, el('i', { textContent: k < now ? '✓' : k }), t[0].split(' ')[0]), t[0].slice(t[0].indexOf(' ')), ...t.slice(1)); })); // le numéro reste collé au premier mot
 }
-function renderGuide() { const g = $('guide'); g.hidden = !!S.view; if (!S.view) g.replaceChildren(stepList(S.target || map.getZoom() >= 16 ? 2 : 1)); }
+function renderGuide() { const g = $('guide'); g.hidden = !!S.view || !!ruler; if (!S.view) g.replaceChildren(stepList(S.target || map.getZoom() >= 16 ? 2 : 1)); }
 function renderBar(note) {
   fillBar(note); if (!viewer || !S.view) return $('map').classList.remove('away'); viewer.inset = $('bar').offsetHeight;
   const n = draft(S.view).length; $('map').classList.toggle('away', n > 0 && n < need(object())); // pendant le tracé, la petite carte cacherait un coin
@@ -2467,15 +2507,15 @@ function fillBar(note) {
   const v = S.view, bar = $('bar'); if (!v) return; bar.replaceChildren(); const o = object(), p = draft(v), N = need(o), ok = $('ok'); ok.hidden = true; ok.act = null;
   $('undo').disabled = !p.length;
   if (note) bar.append(el('div', { textContent: note }));
-  const words = o.line ? ['sommet', 'pied, juste en dessous'] : NAMES, n = Object.keys(o.obs).length;
+  const words = o.pair ? ['point A', 'point B'] : o.line ? ['sommet', 'pied, juste en dessous'] : NAMES, n = Object.keys(o.obs).length;
   if (manual() && $('ov').classList.contains('off')) return bar.append('Fermez d’abord l’avertissement de Google : cliquez sur ', el('b', { textContent: 'OK' }), '.');
   if (running) bar.append('Recherche dans les photos voisines… Vous pouvez continuer à regarder.');
   else if (S.check === v.id) { bar.append(o.line ? 'Vérifiez les 2 points : ' : 'Vérifiez les 4 coins : ', 'faites-les glisser si besoin, puis validez.'); ok.hidden = false; ok.textContent = 'Valider (Entrée)'; ok.act = () => { S.check = null; accept(); }; }
   else if (p.length === N) bar.append(o.auto[v.id] ? 'Trouvé automatiquement. ' : 'Photo traitée. ', S.diag?.o === o && S.diag.views.includes(v) ? el('b', { textContent: 'Cette vue contredit les autres : voyez à gauche. ' }) : '', viewer.common ? `Trait vert : moyenne des ${n} vues. Pointillé jaune : tracé de cette photo (${o.line ? 'points' : 'coins'} à glisser pour corriger).` : `Faites glisser un ${o.line ? 'point' : 'coin'} pour corriger.`);
   else {
-    bar.append(stepList(p.length || (n && o.line) ? 5 : n ? 4 : 3, { p: p.length, n, word: cross() ? words[p.length] : null })); // les vues suivantes sont déjà cadrées
-    if (viewer.hint && n && !p.length) bar.append(el('div', { textContent: `${o.line ? 'Trait' : 'Cadre'} blanc : position prévue, parfois décalée. ${cross() ? 'Visez' : 'Cliquez'} les vrais ${o.line ? 'points' : 'coins'}, il se recalera.` }));
-    if (o.line && n && !p.length) bar.append(el('span', { className: 'wide', textContent: ' Pied caché ? Avancez d’un pas avec les flèches.' }));
+    bar.append(stepList(p.length || (n && o.line) ? 5 : n || o.pair ? 4 : 3, { p: p.length, n, word: cross() ? words[p.length] : null })); // les vues suivantes sont déjà cadrées
+    if (viewer.hint && (n || o.pair) && !p.length) bar.append(el('div', { textContent: `${o.line ? 'Trait' : 'Cadre'} blanc : position prévue, parfois décalée. ${cross() ? 'Visez' : 'Cliquez'} les vrais ${o.line ? 'points' : 'coins'}, il se recalera.` }));
+    if (o.pair && !p.length) bar.append(el('span', { className: 'wide', textContent: ' Point caché ? Changez de photo avec les flèches.' })); else if (o.line && n && !p.length) bar.append(el('span', { className: 'wide', textContent: ' Pied caché ? Avancez d’un pas avec les flèches.' }));
     if (cross()) { ok.hidden = false; ok.textContent = 'Valider (Espace)'; ok.act = () => place(google_.pov()); }
     if (manual()) return; // sans photo à attendre, ni cadre prévu à valider les yeux fermés
     if (!pano.ready(v)) bar.append(el('div', { textContent: 'Chargement de la photo…' })); else if (pano.ready(v) === 'SD') bar.append(el('div', { textContent: 'Aperçu : la pleine résolution arrive…' }));
@@ -2484,8 +2524,8 @@ function fillBar(note) {
 }
 /** Panoramax : ce que vaut la position des photos, première cause d'erreur sur la taille. */
 function gpsText(o) {
-  if (S.objects.some(isRef)) return ''; const C = new Set(Object.keys(o.obs).map(id => S.views.get(id).seq.gps)); if (C.has(undefined)) return '';
-  return C.has('cm') ? 'Photos situées au centimètre près : la meilleure qualité.' : C.has('pro') ? 'Photos situées par un GPS professionnel.' : 'Photos situées par un GPS ordinaire : la taille peut être fausse de 10 à 20 %. Une référence de taille connue corrige cela.';
+  if (S.objects.some(q => isRef(q) && Object.keys(q.obs).length > 1)) return ''; const C = new Set(Object.keys(o.obs).map(id => S.views.get(id).seq.gps)); if (C.has(undefined)) return '';
+  return C.has('cm') ? 'Photos situées au centimètre près : la meilleure qualité.' : C.has('pro') ? 'Photos situées par un GPS professionnel.' : 'Photos situées par un GPS ordinaire : la taille peut être fausse de 10 à 20 %. Ajoutez une référence, ou comparez avec Street View.';
 }
 const verdict = r => (r.relA <= .09 ? ['ok', 'Mesure précise'] : r.relA <= .2 ? ['ok', 'Mesure correcte'] : r.relA <= .4 ? ['warn', 'Ordre de grandeur'] : ['bad', 'Non concluant']);
 /** Mesure, minimum et maximum. Calculés sur les valeurs arrondies, pour que « mesure ± marge » retombe juste. */
@@ -2498,7 +2538,10 @@ function renderResults() {
   S.objects.forEach((o, k) => {
     const n = Object.keys(o.obs).length; if (!n && S.objects.length === 1) return;
     const r = n > 1 ? S.fit?.objects[k] : null, card = el('div', { className: 'res' + (k === S.cur ? ' cur' : '') });
-    if (isRef(o)) {
+    if (o.pair) {
+      card.append(el('strong', { textContent: `Référence : ${fmt(o.known.w)} m entre A et B` }), el('p', { className: 'mute', textContent: `Longueur relevée sur ${o.cad ? 'le cadastre' : 'la photo aérienne'}, à ${fmt(Engine.near(o), 1)} m près environ. ` + (n > 1 ? `Utilisée : vue dans ${plural(n, 'photo')}.${n < 3 ? ' Une 3e est conseillée.' : ''}` : n ? 'À pointer dans au moins une 2e photo.' : 'À pointer dans 3 photos.') }));
+      if (n > 1) { const alone = Engine.solve([{ ...o, ends: null, known: null }], S.views).objects[0]; if (alone && Math.abs(Math.log(alone.width / o.known.w)) > Math.max(.12, alone.relW * 1.2)) card.append(el('p', { className: 'tag warn', textContent: `Sur les photos, l’écart semble de ${fmt(alone.width, 1)} m : A et B sont-ils bien aux mêmes endroits ?` })); }
+    } else if (isRef(o)) {
       const field = (key, t) => { const i = el('input', { type: 'number', min: .05, step: .01, value: o.known?.[key] || '', style: 'width:90px' }); i.dataset.dim = key;
         i.onchange = () => setTimeout(() => { // après le passage au champ suivant, pour le garder actif
           const w = key === 'w' ? +i.value : o.known?.w, h = key === 'h' ? +i.value : o.known?.h, next = document.activeElement?.dataset.dim; o.known = w > 0 || h > 0 ? { w: w > 0 ? w : null, h: h > 0 ? h : null, tol: .01 } : null;
@@ -2538,9 +2581,9 @@ function renderResults() {
   });
 }
 function render() {
-  renderKinds(); renderGuide(); renderResults(); renderStrip(); renderMarks(); const o = object();
+  renderKinds(); renderGuide(); renderAdvice(); renderResults(); renderStrip(); renderMarks(); const o = object();
   $('more').hidden = !(S.fit && S.objects.some((q, k) => Object.keys(q.obs).length > 1 && S.fit.objects[k]));
-  $('other').disabled = !otherSeq() || S.src === 'streetview';
+  $('other').disabled = !otherSeq() || S.src === 'streetview' || !!object()?.pair;
 }
 /** Boutons Panneau / Fenêtre / Hauteur de la colonne de gauche : objet en cours, ou prochain objet si rien n'est commencé. */
 let kind = 'Panneau'; try { const t = localStorage.getItem('mesure-rue-type'); if (['Panneau', 'Fenêtre', 'Hauteur'].includes(t)) kind = t; } catch {}
@@ -2550,7 +2593,7 @@ renderKinds(); renderGuide(); map.on('zoomend', renderGuide);
 for (const b of $('kinds').children) b.onclick = e => {
   const t = b.textContent, o = object(); if (e.detail) b.blur(); // la barre d'espace et Entrée restent au pointage
   if (o && (isRef(o) || !typesFor(o).includes(t))) { setKind(t); return addObject(t); } // déjà mesuré autrement : on garde la mesure et on commence un autre objet
-  if (o) setType(o, t); setKind(t); renderKinds(); renderGuide();
+  if (o) setType(o, t); setKind(t); renderKinds(); renderGuide(); renderAdvice();
 };
 /** Une fois l'objet pointé, une hauteur (2 points) ne peut plus devenir un cadre (4 points), ni l'inverse. */
 const TYPES = ['Panneau', 'Fenêtre', 'Hauteur'], typesFor = o => (Object.keys(o.obs).length ? TYPES.filter(t => (t === 'Hauteur') === o.line) : TYPES);
@@ -2571,6 +2614,76 @@ function addObject(type) {
   say(type === 'Référence' ? 'Référence : cliquez ses 4 coins dans la photo, puis saisissez sa taille réelle ci-dessous. Tournez la vue ou changez de photo pour la trouver.' : type === 'Hauteur' ? 'Nouvelle hauteur : pointez le sommet, puis le pied juste en dessous.' : `${type === 'Fenêtre' ? 'Nouvelle fenêtre' : 'Nouveau panneau'} : pointez ses 4 coins. Vous pouvez changer de type avec les boutons Panneau, Fenêtre et Hauteur.`); openView(S.view || bestShared()); showCard();
 }
 $('addref').onclick = () => addObject('Référence');
+
+/* ---------- Référence relevée sur la photo aérienne ---------- */
+const RMIN = 6;   // en dessous, l'imprécision du relevé (0,3 à 0,6 m) compte trop
+$('addmap').onclick = () => {
+  const o = object(), at = S.fit?.objects[S.cur], main = isRef(o) ? S.objects.findIndex(q => !isRef(q)) : S.cur, here = at ? placeOf(at) : S.target; running = null; $('prog').hidden = true;
+  showMap(); ruler = { ends: [], main, layer: L.layerGroup().addTo(map) }; map.removeLayer(plan); photo.addTo(map); map.setView(here, 20); $('map').classList.add('rule'); $('guide').hidden = true; $('ruler').hidden = false; renderMarks(); renderRuler(); walls(ruler, here);
+  say('Relevez une longueur sur la photo aérienne : elle servira de référence.');
+};
+/** Contours des bâtiments du cadastre : contrairement aux toits de la photo aérienne, ils ne penchent pas. A et B s'accrochent à leurs angles. */
+async function walls(R, c) {
+  try {
+    const [X, Z] = Solver.degree(c.lat), b = [c.lat - 60 / Z, c.lng - 60 / X, c.lat + 60 / Z, c.lng + 60 / X].map(x => x.toFixed(6)).join();
+    const r = await fetch('https://data.geopf.fr/wfs/ows?' + new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', TYPENAMES: 'CADASTRALPARCELS.PARCELLAIRE_EXPRESS:batiment', OUTPUTFORMAT: 'application/json', SRSNAME: 'EPSG:4326', COUNT: 400, BBOX: b + ',urn:ogc:def:crs:EPSG::4326' }), { signal: AbortSignal.timeout(12000) }), d = await r.json(); if (ruler !== R) return;
+    R.walls = L.geoJSON(d, { interactive: false, attribution: 'Cadastre DGFiP', style: { color: '#35d6ff', weight: 1.5, fill: false } }).addTo(map); R.nodes = [];
+    R.walls.eachLayer(l => l.getLatLngs().flat(9).forEach(q => R.nodes.push(q))); renderRuler();
+  } catch {} // sans cadastre, on pointe librement
+}
+/** Angle de mur du cadastre le plus proche, s'il est à moins de 14 pixels. */
+function snap(ll) { const p = map.latLngToContainerPoint(ll); let best = null, d = 14; for (const q of ruler.nodes || []) { const x = map.latLngToContainerPoint(q).distanceTo(p); if (x < d) { d = x; best = q; } } return best ? Object.assign(L.latLng(best.lat, best.lng), { cad: true }) : L.latLng(ll.lat, ll.lng); }
+function endRuler() { if (!ruler) return; ruler.layer.remove(); ruler.walls?.remove(); ruler = null; $('ruler').hidden = true; $('map').classList.remove('rule'); }
+function rule(ll) { if (ruler.ends.length < 2) { ruler.ends.push(snap(ll)); renderRuler(); } }
+function renderRuler() {
+  const E = ruler.ends, G = ruler.layer, w = E.length > 1 ? metres(...E) : 0, b = textContent => el('b', { textContent }); G.clearLayers(); ruler.wire = null;
+  if (w) ruler.wire = L.polyline(E, { color: '#ffc400', weight: 3, interactive: false }).addTo(G);
+  E.forEach((q, i) => L.marker(q, { draggable: true, icon: L.divIcon({ className: 'ab' + (q.cad ? ' cad' : ''), iconSize: [22, 22], html: 'AB'[i] }), title: 'Glisser pour ajuster' }).on('drag', e => { E[i] = snap(e.latlng); if (E.length > 1) { ruler.wire.setLatLngs(E); told(); } }).on('dragend', renderRuler).addTo(G));
+  const told = () => { const w = E.length > 1 ? metres(...E) : 0; $('rok').disabled = w < RMIN; $('rok').textContent = w ? `Utiliser ${fmt(w)} m` : 'Utiliser';
+    $('rtext').replaceChildren(...(w && w < RMIN ? ['Trop court pour être précis : choisissez ', b('au moins 8 m'), ', et plutôt 12 à 20 m. Faites glisser A ou B.'] : w ? [E.every(q => q.cad) ? 'A et B sont calés sur des murs du cadastre : longueur à 0,3 m près environ. ' : 'Point libre : longueur à 0,6 m près environ. Visez le pied des murs, pas les toits, qui penchent sur la photo. ', 'Faites glisser ', b('A'), ' ou ', b('B'), ' pour ajuster.', w < 10 ? ' Une longueur de 12 à 20 m serait plus précise.' : ''] : ['Cliquez ', b(E.length ? 'l’extrémité B' : 'l’extrémité A'), ` d’un mur ou d’une façade dont les deux bouts se voient dans les photos, 12 à 20 m si possible.${ruler.nodes?.length ? ' Traits bleus : murs du cadastre, A et B s’y accrochent.' : ''}`])); };
+  told();
+}
+map.on('mousemove', e => { if (ruler?.ends.length !== 1) return; const P = [ruler.ends[0], snap(e.latlng)]; if (ruler.wire) ruler.wire.setLatLngs(P); else ruler.wire = L.polyline(P, { color: '#ffc400', weight: 2, dashArray: '6 6', interactive: false }).addTo(ruler.layer); $('rok').textContent = `${fmt(metres(...P), 1)} m`; });
+$('rno').onclick = () => { const k = ruler.main; endRuler(); select(k); };
+$('rok').onclick = () => {
+  const cad = ruler.ends.every(q => q.cad), ends = ruler.ends.map(q => ({ lat: q.lat, lng: q.lng })), main = ruler.main, r = S.fit?.objects[main]; endRuler();
+  const old = S.objects.findIndex(q => q.pair); if (old >= 0) S.objects.splice(old, 1); // une seule référence de ce type : la nouvelle remplace l'ancienne
+  S.thumbs.clear(); S.objects.forEach((q, j) => Object.keys(q.obs).forEach(id => pano?.ready(S.views.get(id)) && thumb(S.views.get(id), j)));
+  const o = Object.assign(makeObject('Référence'), { pair: true, line: true, ends, cad, known: { w: metres(...ends), h: null }, main: S.objects[main], before: r && { ...r } });
+  S.objects.push(o); S.cur = S.objects.length - 1; compute(); say(`Référence de ${fmt(o.known.w)} m. Pointez A et B dans 3 photos, aux mêmes endroits que sur la carte.`);
+  const v = pairViews(o)[0]; if (v) openView(v); else { say('Pas de photo assez proche de cette référence. Choisissez-en une plus près de l’objet.', true); S.objects.pop(); S.cur = Math.max(0, S.objects.indexOf(o.main)); compute(); select(S.cur); }
+};
+/** Où sont A et B vus de la photo v : cap et distance, d'après la carte. */
+const seen = (o, v) => o.ends.map(q => { const [X, Z] = Solver.degree(v.lat), e = (q.lng - v.lng) * X, n = (q.lat - v.lat) * Z; return { e, n, d: Math.hypot(e, n), h: Math.atan2(e, n) / D }; });
+const turnTo = (a, b) => ((b - a + 540) % 360) - 180;
+/** Position approximative de A et B dans une photo, au niveau du sol (photo prise à 2,3 m de haut environ). */
+const fromAbove = (o, v) => seen(o, v).map(q => ({ h: (q.h + 360) % 360, p: -Math.atan(2.3 / Math.max(1, q.d)) / D }));
+/** A et B peuvent être cliqués dans n'importe quel ordre : la carte dit lequel est à gauche. */
+function orderPair(o, p) { const [a, b] = seen(o, S.view), want = turnTo(a.h, b.h), got = turnTo(p[0].h, p[1].h); return Math.abs(want) > 8 && Math.abs(want) < 172 && want * got < 0 ? [p[1], p[0]] : [...p]; }
+/** Photos où pointer la référence : celles qui ont servi à mesurer l'objet d'abord, assez proches, bien écartées les unes des autres. */
+function pairViews(o) {
+  const used = [...S.views.values()].filter(v => o.main.obs[v.id]), seqs = new Set(used.map(v => v.seq)), done = [...S.views.values()].filter(v => o.obs[v.id]);
+  const A = [...S.views.values()].filter(v => seqs.has(v.seq) && !o.obs[v.id] && !o.rejected[v.id]).map(v => { const [a, b] = seen(o, v), m = Math.hypot(a.e + b.e, a.n + b.n) / 2, w = Math.abs(turnTo(a.h, b.h)), gap = Math.min(99, ...done.map(q => Math.hypot(q.e - v.e, q.n - v.n))); return { v, m, w, gap, far: Math.max(a.d, b.d), cost: m + (used.includes(v) ? 0 : 8) + (v.pano ? 0 : 5) + (w < 25 ? 15 : 0) + 3 * Math.max(0, 5 - gap) }; });
+  return A.filter(a => a.m > 2.5 && a.far < 45 && a.w > 8).sort((a, b) => a.cost - b.cost).map(a => a.v);
+}
+function nextPair() {
+  const o = object(), n = Object.keys(o.obs).length, k = S.objects.indexOf(o.main), r = S.fit?.objects[k], v = pairViews(o)[0];
+  if (n < 3 && v) { say(n < 2 ? 'Pointez A et B dans cette autre photo.' : 'Référence prise en compte. Une 3e photo permet de vérifier.'); return openView(v); }
+  if (n < 2) { sync(); return say('Pas d’autre photo proche. Avancez avec les flèches, puis pointez A et B.'); }
+  const m = x => (x.line ? `${fmt(x.height * x.relH)} m` : `${fmt(x.area * x.relA)} m²`); S.cur = Math.max(0, k); compute();
+  say(r ? `Référence prise en compte : la marge est de ± ${m(S.fit.objects[k])}${o.before ? `, contre ± ${m(o.before)} avant` : ''}.` : 'Référence prise en compte.'); sync(); showCard();
+}
+
+/* ---------- Source conseillée ---------- */
+const SV_MARGIN = .085; // Street View, 5 vues : marge sur la surface en simulation, avec les écarts d'échelle mesurés (test/terrain.md)
+function renderAdvice() {
+  const a = S.advice, k = kind === 'Hauteur' ? .5 : 1, pc = x => `± ${Math.max(1, Math.round(100 * k * x))} %`, what = k < 1 ? 'sur la hauteur' : 'sur la surface', px = a?.px, best = !a ? null : a.noSV ? (px ? 'panoramax' : null) : !px || px.relA > SV_MARGIN ? 'streetview' : 'panoramax';
+  for (const s of ['panoramax', 'streetview']) $('adv-' + s).hidden = s !== best; $('advice').hidden = !best; if (!best) return;
+  const gps = px && { cm: 'GPS au centimètre', pro: px.passes > 1 ? 'GPS professionnel, plusieurs séries' : 'GPS professionnel, une seule série', libre: 'GPS ordinaire' }[px.gps];
+  $('advice').textContent = `Marge à prévoir ici, ${what} : ` + (px ? `Panoramax ${pc(px.relA)} (${gps})` : 'pas assez de photos Panoramax') + ', ' + (a.noSV ? 'pas de Street View.' : `Street View ${pc(SV_MARGIN)} avec 5 vues${S.src === 'streetview' ? '' : ', si Google couvre la rue'}.`);
+}
+/** Street View est affiché : on regarde quand même, sans attendre, ce que Panoramax offrirait ici. */
+async function compareSources(job, noSV) { try { const q = Engine.organise(await Engine.fetchViews(S.target)); if (job === S.job) { S.advice = { px: Engine.outlook(q), noSV }; renderAdvice(); } } catch {} }
 const passage = q => q.date + '|' + q.views[0].credit; // même jour, même contributeur : mêmes erreurs de GPS, donc un contrôle moins utile
 function otherSeq() { const used = new Set(S.objects.flatMap(o => Object.keys(o.obs).map(id => S.views.get(id).seq))); const o = object(), seen = new Set([...used].map(passage)); return S.seqs.find(q => !used.has(q) && !seen.has(passage(q)) && !o?.tried?.includes(q.id)) || S.seqs.find(q => !used.has(q) && !o?.tried?.includes(q.id)) || S.seqs.find(q => o && !o.tried?.includes(q.id) && !Object.keys(o.obs).some(id => S.views.get(id).seq === q)); }
 $('other').onclick = () => { if (manual()) return; const o = object(), q = nextSeq();
