@@ -676,7 +676,7 @@ aside{display:flex;flex-direction:column;min-height:0;border-right:1px solid var
 #opts{margin-top:10px;font-size:14px}#opts h2{font-size:14px;margin:0 0 3px}#opts label{display:block;padding:2px 0}#opts input{margin:0 5px 0 0}#opts p{margin:4px 0 0}#key{flex:1;min-width:0;padding:5px 9px}
 main{position:relative;min-width:0;min-height:0;background:#222;overflow:hidden}
 .adv{background:#dff3e5;color:#0d6b31;border-radius:9px;padding:1px 7px;font-size:12px;font-weight:600;white-space:nowrap}
-#ruler{position:absolute;left:60px;right:172px;top:12px;z-index:1002;background:rgba(18,26,34,.92);color:#fff;border-radius:9px;padding:10px 13px}#rtext{margin-bottom:8px}#rtext b{color:var(--mark)}
+#ruler{position:absolute;left:60px;right:172px;top:12px;z-index:1002;background:rgba(18,26,34,.92);color:#fff;border-radius:9px;padding:10px 13px}#rtext{margin-bottom:8px}#rtext b{color:var(--mark)}#rtext .cb{color:#35d6ff}#rtext .cp{color:#ff8ad4}
 .ab.cad{box-shadow:0 0 0 3px #35d6ff}.ab{background:#ffc400;border:2px solid #17212b;border-radius:50%;font:700 12px/18px system-ui;text-align:center;color:#17212b;cursor:move}#map.rule{cursor:crosshair}#map.rule .leaflet-grab{cursor:crosshair}
 #version{flex:none;padding:5px 16px;border-top:1px solid var(--line);color:var(--mute);font-size:12px}
 h1{font-size:18px;margin:0 0 10px}h2{font-size:15px;margin:18px 0 6px}
@@ -766,10 +766,10 @@ main{--mini:min(clamp(230px,29vw,440px),52dvh)}#map.mini{inset:auto auto 30px 12
       <button id="addref">Ajouter une référence</button>
       <button id="addmap">Référence sur la photo aérienne</button>
     </div>
-    <p class="mute">Une référence est un objet rectangulaire dont vous connaissez la taille, visible dans les mêmes vues : porte, fenêtre, plaque d'immatriculation (0,52 × 0,11 m)… C'est ce qui réduit le plus la marge. Aucun objet de taille connue ? Relevez une longueur sur la photo aérienne : une façade ou un mur de 12 à 20 m, dont les deux bouts se voient dans les photos.</p>
+    <p class="mute">Une référence est un objet rectangulaire dont vous connaissez la taille, visible dans les mêmes vues : porte, fenêtre, plaque d'immatriculation (0,52 × 0,11 m)… C'est ce qui réduit le plus la marge. Aucun objet de taille connue ? Relevez une longueur sur la photo aérienne : une façade, un mur ou une clôture de 12 à 20 m, dont les deux bouts se voient dans les photos.</p>
   </div>
   </div>
-  <footer id="version">Version 25 du 30 décembre 2026</footer>
+  <footer id="version">Version 26 du 30 décembre 2026</footer>
 </aside>
 <main>
   <div id="map"></div>
@@ -1609,7 +1609,7 @@ const Engine = (() => {
     if (!o.ends) return o.known || null; const [X, Z] = Solver.degree(v.lat), [a, b] = o.ends.map(q => [v.e + (q.lng - v.lng) * X, 0, -(v.n + (q.lat - v.lat) * Z)]), w = Math.hypot(b[0] - a[0], b[2] - a[2]);
     return { w, h: null, tol: near(o) / w, a: [(b[0] - a[0]) / w, 0, (b[2] - a[2]) / w], c: [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2] };
   }
-  const kind = o => (o.pair ? 'pair' : !!o.line), near = o => (o.cad ? .3 : .6); // précision (m) d'une longueur relevée entre deux murs du cadastre, ou librement sur la photo aérienne, où les toits penchent : voir test/terrain.md
+  const kind = o => (o.pair ? 'pair' : !!o.line), near = o => (o.cad ? .3 : .6); // précision (m) d'une longueur relevée entre deux murs du cadastre, ou autrement : limite de parcelle, point libre sur la photo aérienne, où les toits penchent : voir test/terrain.md
   /** Marge à attendre sur la surface d'un objet au point visé, si les séries concordent : meilleure hypothèse pour choisir entre Panoramax et Street View. */
   function outlook(seqs) {
     const by = new Map();
@@ -2539,7 +2539,7 @@ function renderResults() {
     const n = Object.keys(o.obs).length; if (!n && S.objects.length === 1) return;
     const r = n > 1 ? S.fit?.objects[k] : null, card = el('div', { className: 'res' + (k === S.cur ? ' cur' : '') });
     if (o.pair) {
-      card.append(el('strong', { textContent: `Référence : ${fmt(o.known.w)} m entre A et B` }), el('p', { className: 'mute', textContent: `Longueur relevée sur ${o.cad ? 'le cadastre' : 'la photo aérienne'}, à ${fmt(Engine.near(o), 1)} m près environ. ` + (n > 1 ? `Utilisée : vue dans ${plural(n, 'photo')}.${n < 3 ? ' Une 3e est conseillée.' : ''}` : n ? 'À pointer dans au moins une 2e photo.' : 'À pointer dans 3 photos.') }));
+      card.append(el('strong', { textContent: `Référence : ${fmt(o.known.w)} m entre A et B` }), el('p', { className: 'mute', textContent: `Longueur relevée sur ${o.snapped ? 'le cadastre' : 'la photo aérienne'}, à ${fmt(Engine.near(o), 1)} m près environ. ` + (n > 1 ? `Utilisée : vue dans ${plural(n, 'photo')}.${n < 3 ? ' Une 3e est conseillée.' : ''}` : n ? 'À pointer dans au moins une 2e photo.' : 'À pointer dans 3 photos.') }));
       if (n > 1) { const alone = Engine.solve([{ ...o, ends: null, known: null }], S.views).objects[0]; if (alone && Math.abs(Math.log(alone.width / o.known.w)) > Math.max(.12, alone.relW * 1.2)) card.append(el('p', { className: 'tag warn', textContent: `Sur les photos, l’écart semble de ${fmt(alone.width, 1)} m : A et B sont-ils bien aux mêmes endroits ?` })); }
     } else if (isRef(o)) {
       const field = (key, t) => { const i = el('input', { type: 'number', min: .05, step: .01, value: o.known?.[key] || '', style: 'width:90px' }); i.dataset.dim = key;
@@ -2619,37 +2619,45 @@ $('addref').onclick = () => addObject('Référence');
 const RMIN = 6;   // en dessous, l'imprécision du relevé (0,3 à 0,6 m) compte trop
 $('addmap').onclick = () => {
   const o = object(), at = S.fit?.objects[S.cur], main = isRef(o) ? S.objects.findIndex(q => !isRef(q)) : S.cur, here = at ? placeOf(at) : S.target; running = null; $('prog').hidden = true;
-  showMap(); ruler = { ends: [], main, layer: L.layerGroup().addTo(map) }; map.removeLayer(plan); photo.addTo(map); map.setView(here, 20); $('map').classList.add('rule'); $('guide').hidden = true; $('ruler').hidden = false; renderMarks(); renderRuler(); walls(ruler, here);
+  showMap(); ruler = { ends: [], main, layer: L.layerGroup().addTo(map) }; map.removeLayer(plan); photo.addTo(map); map.setView(here, 20); $('map').classList.add('rule'); $('guide').hidden = true; $('ruler').hidden = false; renderMarks(); renderRuler(); cadastre(ruler, here);
   say('Relevez une longueur sur la photo aérienne : elle servira de référence.');
 };
-/** Contours des bâtiments du cadastre : contrairement aux toits de la photo aérienne, ils ne penchent pas. A et B s'accrochent à leurs angles. */
-async function walls(R, c) {
-  try {
-    const [X, Z] = Solver.degree(c.lat), b = [c.lat - 60 / Z, c.lng - 60 / X, c.lat + 60 / Z, c.lng + 60 / X].map(x => x.toFixed(6)).join();
-    const r = await fetch('https://data.geopf.fr/wfs/ows?' + new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', TYPENAMES: 'CADASTRALPARCELS.PARCELLAIRE_EXPRESS:batiment', OUTPUTFORMAT: 'application/json', SRSNAME: 'EPSG:4326', COUNT: 400, BBOX: b + ',urn:ogc:def:crs:EPSG::4326' }), { signal: AbortSignal.timeout(12000) }), d = await r.json(); if (ruler !== R) return;
-    R.walls = L.geoJSON(d, { interactive: false, attribution: 'Cadastre DGFiP', style: { color: '#35d6ff', weight: 1.5, fill: false } }).addTo(map); R.nodes = [];
-    R.walls.eachLayer(l => l.getLatLngs().flat(9).forEach(q => R.nodes.push(q))); renderRuler();
-  } catch {} // sans cadastre, on pointe librement
+/** Cadastre : murs des bâtiments et limites de parcelles. Contrairement aux toits de la photo aérienne, ils ne penchent pas. A et B s'accrochent à leurs angles. */
+const CADASTRE = [['parcelle', { color: '#ff5fc4', weight: 2.5, fill: false }], ['batiment', { color: '#35d6ff', weight: 3, fill: false }]];
+async function cadastre(R, c) {
+  const [X, Z] = Solver.degree(c.lat), box = [c.lat - 60 / Z, c.lng - 60 / X, c.lat + 60 / Z, c.lng + 60 / X].map(x => x.toFixed(6)).join();
+  R.nodes = []; R.lines = L.layerGroup([], { attribution: 'Cadastre DGFiP' }).addTo(map);
+  await Promise.all(CADASTRE.map(async ([kind, style]) => {
+    try {
+      const r = await fetch('https://data.geopf.fr/wfs/ows?' + new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', TYPENAMES: 'CADASTRALPARCELS.PARCELLAIRE_EXPRESS:' + kind, OUTPUTFORMAT: 'application/json', SRSNAME: 'EPSG:4326', COUNT: 400, BBOX: box + ',urn:ogc:def:crs:EPSG::4326' }), { signal: AbortSignal.timeout(12000) }), d = await r.json(); if (ruler !== R) return;
+      const wall = kind === 'batiment', G = L.geoJSON(d, { interactive: false, attribution: 'Cadastre DGFiP', style }).addTo(R.lines); if (!wall) G.bringToBack();
+      G.eachLayer(l => l.getLatLngs().flat(9).forEach(ll => R.nodes.push({ ll, wall }))); renderRuler();
+    } catch {} // sans cadastre, on pointe librement
+  }));
 }
-/** Angle de mur du cadastre le plus proche, s'il est à moins de 14 pixels. */
-function snap(ll) { const p = map.latLngToContainerPoint(ll); let best = null, d = 14; for (const q of ruler.nodes || []) { const x = map.latLngToContainerPoint(q).distanceTo(p); if (x < d) { d = x; best = q; } } return best ? Object.assign(L.latLng(best.lat, best.lng), { cad: true }) : L.latLng(ll.lat, ll.lng); }
-function endRuler() { if (!ruler) return; ruler.layer.remove(); ruler.walls?.remove(); ruler = null; $('ruler').hidden = true; $('map').classList.remove('rule'); }
+/** Angle du cadastre le plus proche, à moins de 14 pixels. À distance presque égale, un mur l'emporte sur une limite de parcelle : il est plus sûr. */
+function snap(ll) {
+  const p = map.latLngToContainerPoint(ll); let best = null, d = 14;
+  for (const q of ruler.nodes || []) { const x = map.latLngToContainerPoint(q.ll).distanceTo(p); if (x > 14) continue; const y = x + (q.wall ? 0 : 3); if (y < d) { d = y; best = q; } }
+  return best ? Object.assign(L.latLng(best.ll.lat, best.ll.lng), { cad: true, wall: best.wall }) : L.latLng(ll.lat, ll.lng);
+}
+function endRuler() { if (!ruler) return; ruler.layer.remove(); ruler.lines?.remove(); ruler = null; $('ruler').hidden = true; $('map').classList.remove('rule'); }
 function rule(ll) { if (ruler.ends.length < 2) { ruler.ends.push(snap(ll)); renderRuler(); } }
 function renderRuler() {
   const E = ruler.ends, G = ruler.layer, w = E.length > 1 ? metres(...E) : 0, b = textContent => el('b', { textContent }); G.clearLayers(); ruler.wire = null;
   if (w) ruler.wire = L.polyline(E, { color: '#ffc400', weight: 3, interactive: false }).addTo(G);
   E.forEach((q, i) => L.marker(q, { draggable: true, icon: L.divIcon({ className: 'ab' + (q.cad ? ' cad' : ''), iconSize: [22, 22], html: 'AB'[i] }), title: 'Glisser pour ajuster' }).on('drag', e => { E[i] = snap(e.latlng); if (E.length > 1) { ruler.wire.setLatLngs(E); told(); } }).on('dragend', renderRuler).addTo(G));
   const told = () => { const w = E.length > 1 ? metres(...E) : 0; $('rok').disabled = w < RMIN; $('rok').textContent = w ? `Utiliser ${fmt(w)} m` : 'Utiliser';
-    $('rtext').replaceChildren(...(w && w < RMIN ? ['Trop court pour être précis : choisissez ', b('au moins 8 m'), ', et plutôt 12 à 20 m. Faites glisser A ou B.'] : w ? [E.every(q => q.cad) ? 'A et B sont calés sur des murs du cadastre : longueur à 0,3 m près environ. ' : 'Point libre : longueur à 0,6 m près environ. Visez le pied des murs, pas les toits, qui penchent sur la photo. ', 'Faites glisser ', b('A'), ' ou ', b('B'), ' pour ajuster.', w < 10 ? ' Une longueur de 12 à 20 m serait plus précise.' : ''] : ['Cliquez ', b(E.length ? 'l’extrémité B' : 'l’extrémité A'), ` d’un mur ou d’une façade dont les deux bouts se voient dans les photos, 12 à 20 m si possible.${ruler.nodes?.length ? ' Traits bleus : murs du cadastre, A et B s’y accrochent.' : ''}`])); };
+    $('rtext').replaceChildren(...(w && w < RMIN ? ['Trop court pour être précis : choisissez ', b('au moins 8 m'), ', et plutôt 12 à 20 m. Faites glisser A ou B.'] : w ? [E.every(q => q.wall) ? 'A et B sont calés sur des murs du cadastre : longueur à 0,3 m près environ. ' : E.every(q => q.cad) ? 'A et B sont calés sur le cadastre, dont une limite de parcelle : longueur à 0,6 m près environ. Elle doit se voir dans les photos (muret, clôture, angle). ' : 'Point libre : longueur à 0,6 m près environ. Visez le pied des murs, pas les toits, qui penchent sur la photo. ', 'Faites glisser ', b('A'), ' ou ', b('B'), ' pour ajuster.', w < 10 ? ' Une longueur de 12 à 20 m serait plus précise.' : ''] : ['Cliquez ', b(E.length ? 'l’extrémité B' : 'l’extrémité A'), ' d’une façade, d’un mur ou d’une clôture dont les deux bouts se voient dans les photos, 12 à 20 m si possible.', ...(ruler.nodes?.length ? [' Cadastre : ', el('b', { className: 'cb', textContent: 'bâtiments' }), ' et ', el('b', { className: 'cp', textContent: 'parcelles' }), '. A et B s’y accrochent.'] : [])])); };
   told();
 }
 map.on('mousemove', e => { if (ruler?.ends.length !== 1) return; const P = [ruler.ends[0], snap(e.latlng)]; if (ruler.wire) ruler.wire.setLatLngs(P); else ruler.wire = L.polyline(P, { color: '#ffc400', weight: 2, dashArray: '6 6', interactive: false }).addTo(ruler.layer); $('rok').textContent = `${fmt(metres(...P), 1)} m`; });
 $('rno').onclick = () => { const k = ruler.main; endRuler(); select(k); };
 $('rok').onclick = () => {
-  const cad = ruler.ends.every(q => q.cad), ends = ruler.ends.map(q => ({ lat: q.lat, lng: q.lng })), main = ruler.main, r = S.fit?.objects[main]; endRuler();
+  const cad = ruler.ends.every(q => q.wall), snapped = ruler.ends.every(q => q.cad), ends = ruler.ends.map(q => ({ lat: q.lat, lng: q.lng })), main = ruler.main, r = S.fit?.objects[main]; endRuler();
   const old = S.objects.findIndex(q => q.pair); if (old >= 0) S.objects.splice(old, 1); // une seule référence de ce type : la nouvelle remplace l'ancienne
   S.thumbs.clear(); S.objects.forEach((q, j) => Object.keys(q.obs).forEach(id => pano?.ready(S.views.get(id)) && thumb(S.views.get(id), j)));
-  const o = Object.assign(makeObject('Référence'), { pair: true, line: true, ends, cad, known: { w: metres(...ends), h: null }, main: S.objects[main], before: r && { ...r } });
+  const o = Object.assign(makeObject('Référence'), { pair: true, line: true, ends, cad, snapped, known: { w: metres(...ends), h: null }, main: S.objects[main], before: r && { ...r } });
   S.objects.push(o); S.cur = S.objects.length - 1; compute(); say(`Référence de ${fmt(o.known.w)} m. Pointez A et B dans 3 photos, aux mêmes endroits que sur la carte.`);
   const v = pairViews(o)[0]; if (v) openView(v); else { say('Pas de photo assez proche de cette référence. Choisissez-en une plus près de l’objet.', true); S.objects.pop(); S.cur = Math.max(0, S.objects.indexOf(o.main)); compute(); select(S.cur); }
 };
