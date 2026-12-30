@@ -1,5 +1,5 @@
-/* Correction d'affichage des couleurs Street View */
 #gsv.restore-colors {
     filter: invert(1);
 }
 img[alt="For development purposes only"],img[alt*="development purposes" i],div[style*="google_white5"],.gm-style img[src*="google_white"],#gsv img[src*="google_white"],#gsv div[style*="google_white"]{display:none!important;visibility:hidden!important}
+main{--mini:min(clamp(230px,29vw,440px),52dvh)}
