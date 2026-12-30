@@ -1,0 +1,4 @@
+/* Correction d'affichage des couleurs Street View */
+#gsv.restore-colors {
+    filter: invert(1);
+}
