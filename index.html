@@ -698,7 +698,7 @@ progress{width:100%;height:8px;accent-color:var(--accent)}
 .big{font-size:27px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:6px}.big small{font-size:16px;font-weight:500;color:var(--mute)}
 .range{width:100%;border-collapse:collapse;margin:4px 0;font-variant-numeric:tabular-nums}.range th{font-weight:400;font-size:13px;color:var(--mute);text-align:left;padding:3px 0}.range td,.range thead th+th{text-align:right}.range tr+tr{border-top:1px solid var(--line)}.range td:nth-child(2){font-weight:600}
 .fault{border-left:4px solid var(--bad);padding-left:9px;margin:8px 0}.tag{font-weight:600;margin:6px 0 2px}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
-#strip{display:flex;flex-wrap:wrap;gap:8px}
+#strip .serie{flex:0 0 100%;font-weight:600;font-size:14px;padding:4px 6px;border-radius:6px}#strip .serie.on{background:#ffe9a8}#strip{display:flex;flex-wrap:wrap;gap:8px}
 .th{position:relative;border:0;padding:0;border-radius:6px;overflow:hidden;background:#333;height:76px;line-height:0}
 .th canvas{height:76px;display:block}.th.cur{outline:3px solid var(--accent)}.th.doubt{outline:3px solid #e08a00}
 .cell{position:relative}.cell .x{position:absolute;right:-7px;top:-7px;width:26px;height:26px;padding:0;border-radius:50%;line-height:1;font-size:13px;z-index:2}
@@ -769,7 +769,7 @@ main{--mini:min(clamp(230px,29vw,440px),52dvh)}#map.mini{inset:auto auto 30px 12
     <p class="mute">Une référence est un objet rectangulaire dont vous connaissez la taille, visible dans les mêmes vues : porte, fenêtre, plaque d'immatriculation (0,52 × 0,11 m)… C'est ce qui réduit le plus la marge. Aucun objet de taille connue ? Relevez une longueur sur la photo aérienne : une façade, un mur ou une clôture de 12 à 20 m, dont les deux bouts se voient dans les photos.</p>
   </div>
   </div>
-  <footer id="version">Version 27 du 31 décembre 2026</footer>
+  <footer id="version">Version 28 du 31 décembre 2026</footer>
 </aside>
 <main>
   <div id="map"></div>
@@ -2476,10 +2476,17 @@ function thumb(v, k) {
   x.lineWidth = 2; x.strokeStyle = '#ffc400'; if (o.pair) { x.beginPath(); x.moveTo(a, n / 2); x.lineTo(n - a, n / 2); for (const q of [a, n - a]) { x.moveTo(q, n * .4); x.lineTo(q, n * .6); } x.stroke(); } else if (o.line) { x.beginPath(); x.moveTo(n / 2, a); x.lineTo(n / 2, n - a); for (const y of [a, n - a]) { x.moveTo(n * .36, y); x.lineTo(n * .64, y); } x.stroke(); } else x.strokeRect(a, a, n - 2 * a, n - 2 * a);
   S.thumbs.set(k + v.id, c); renderStrip();
 }
+/** Amène à l'écran les vignettes d'une série, et la signale un instant. */
+function showSeries(k, q) {
+  if (S.cur !== k) { S.cur = k; sync(); } else renderStrip();
+  const h = [...$('strip').querySelectorAll('.serie')].find(e => e.dataset.id === String(q.id)); if (!h) return; h.scrollIntoView({ block: 'center' }); h.classList.add('on');
+}
 function renderStrip() {
   const o = object(), ids = o ? Object.keys(o.obs) : [], box = $('strip'); $('review').hidden = !ids.length; box.replaceChildren();
   const vs = ids.map(id => S.views.get(id)).sort((a, b) => (a.seq === b.seq ? a.rank - b.rank : a.seq.date < b.seq.date ? 1 : -1));
+  const many = new Set(vs.map(v => v.seq)).size > 1; let last = null; // plusieurs séries : un titre daté au-dessus de chacune
   vs.forEach(v => {
+    if (many && v.seq !== last) { const q = last = v.seq, A = vs.filter(w => w.seq === q), h = el('div', { className: 'serie' }, el('span', { textContent: `Photos du ${q.date} (${plural(A.length, 'vue')}) ` }), el('button', { className: 'link', textContent: 'Retirer la série', onclick: () => { dropViews(o, A); sync(); } })); h.dataset.id = q.id; box.append(h); }
     const c = S.thumbs.get(S.cur + v.id), a = o.auto[v.id], r = S.fit?.objects[S.cur], ar = o.pair ? 1.6 : o.line ? .6 : Math.max(.6, Math.min(2.6, r ? r.width / r.height : 1)), fit = S.fit?.byView.get(v.id), odd = (fit && fit.errRel > .03) || (S.diag?.o === o && S.diag.views.includes(v));
     const b = el('button', { className: 'th' + (v === S.view ? ' cur' : '') + (a?.doubt || odd ? ' doubt' : ''), title: a ? 'Trouvée automatiquement : toucher pour vérifier ou corriger' : 'Pointée par vous : toucher pour corriger', onclick: () => openView(v) });
     if (c) { c.style.width = 76 * ar + 'px'; b.append(c); } else { b.style.cssText = 'color:#fff;line-height:1.3;padding:6px 10px;font-size:13px'; b.append(`Vue à ${fmt(v.dist, 0)} m`, el('br'), v.date); }
@@ -2564,7 +2571,7 @@ function renderResults() {
         }
         const parts = S.bySeq?.[k];
         if (parts) {
-          parts.forEach(p => card.append(el('div', { className: 'mute', textContent: `Photos du ${p.q.date} : ${o.line ? `${fmt(p.r.height)} m` : `${fmt(p.r.width)} × ${fmt(p.r.height)} m, soit ${fmt(p.r.area)} m²`} (${p.n} vues)` })));
+          parts.forEach(p => card.append(el('div', { className: 'mute', textContent: `Photos du ${p.q.date} : ${o.line ? `${fmt(p.r.height)} m` : `${fmt(p.r.width)} × ${fmt(p.r.height)} m, soit ${fmt(p.r.area)} m²`} (${p.n} vues) ` }, el('button', { className: 'link', textContent: 'Voir ces photos', onclick: () => showSeries(k, p.q) }))));
           const A = parts.map(p => (o.line ? 2 * Math.log(p.r.height) : Math.log(p.r.area))), gap = Math.max(...A) - Math.min(...A), lim = Math.hypot(...parts.slice(0, 2).map(p => p.r.relA));
           card.append(el('p', { className: 'tag ' + (gap > lim ? 'bad' : 'ok'), textContent: gap > lim ? 'Les séries se contredisent : vérifiez les vignettes. Sinon, l’objet a changé, ou le GPS d’une série est faux.' : r.fused > 1 ? 'Les séries concordent : la marge en tient compte.' : 'Les séries de photos concordent.' }));
         } else card.append(el('p', { className: 'mute', textContent: `${plural(n, 'vue')} · photos du ${[...new Set(Object.keys(o.obs).map(id => S.views.get(id).date))].join(', ')}` }));
