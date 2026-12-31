@@ -675,7 +675,7 @@ aside{display:flex;flex-direction:column;min-height:0;border-right:1px solid var
 #top{flex:none;padding:14px 16px 10px;border-bottom:1px solid var(--line)}#body{flex:1;min-height:0;overflow:auto;padding:2px 16px 24px}
 #opts{margin-top:10px;font-size:14px}#opts h2{font-size:14px;margin:0 0 3px}#opts label{display:block;padding:2px 0}#opts input{margin:0 5px 0 0}#opts p{margin:4px 0 0}#key{flex:1;min-width:0;padding:5px 9px}
 main{position:relative;min-width:0;min-height:0;background:#222;overflow:hidden}
-.adv{background:#dff3e5;color:#0d6b31;border-radius:9px;padding:1px 7px;font-size:12px;font-weight:600;white-space:nowrap}
+label.off{color:#6b7680;cursor:not-allowed}.adv{background:#dff3e5;color:#0d6b31;border-radius:9px;padding:1px 7px;font-size:12px;font-weight:600;white-space:nowrap}
 #ruler{position:absolute;left:60px;right:172px;top:12px;z-index:1002;background:rgba(18,26,34,.92);color:#fff;border-radius:9px;padding:10px 13px}#rtext{margin-bottom:8px}#rtext b{color:var(--mark)}#rtext .cb{color:#35d6ff}#rtext .cp{color:#ff8ad4}
 .ab.cad{box-shadow:0 0 0 3px #35d6ff}.ab{background:#ffc400;border:2px solid #17212b;border-radius:50%;font:700 12px/18px system-ui;text-align:center;color:#17212b;cursor:move}#map.rule{cursor:crosshair}#map.rule .leaflet-grab{cursor:crosshair}
 #version{flex:none;padding:5px 16px;border-top:1px solid var(--line);color:var(--mute);font-size:12px}
@@ -739,7 +739,7 @@ main{--mini:min(clamp(230px,29vw,440px),52dvh)}#map.mini{inset:auto auto 30px 12
     <div id="kinds" role="group" aria-label="Objet à mesurer"><button type="button">Panneau</button><button type="button">Fenêtre</button><button type="button">Hauteur</button></div>
     <section id="opts" aria-labelledby="optsh">
       <h2 id="optsh">Réglages et source des images</h2>
-      <label><input type="radio" name="src" value="panoramax" checked> Panoramax (libre, automatique) <span class="adv" id="adv-panoramax" hidden>conseillé</span></label>
+      <label><input type="radio" name="src" value="panoramax" checked> Panoramax <span id="pxkind">(libre, automatique)</span><span id="nopx" hidden>(pas assez de photos ici)</span> <span class="adv" id="adv-panoramax" hidden>conseillé</span></label>
       <label><input type="radio" name="src" value="streetview"> Google Street View (pointage manuel) <span class="adv" id="adv-streetview" hidden>conseillé</span></label>
       <p class="mute" id="advice" hidden></p>
       <label id="ctlrow"><input type="checkbox" id="ctl" checked> Contrôler avec une 2ᵉ série de photos</label>
@@ -769,7 +769,7 @@ main{--mini:min(clamp(230px,29vw,440px),52dvh)}#map.mini{inset:auto auto 30px 12
     <p class="mute">Une référence est un objet rectangulaire dont vous connaissez la taille, visible dans les mêmes vues : porte, fenêtre, plaque d'immatriculation (0,52 × 0,11 m)… C'est ce qui réduit le plus la marge. Aucun objet de taille connue ? Relevez une longueur sur la photo aérienne : une façade, un mur ou une clôture de 12 à 20 m, dont les deux bouts se voient dans les photos.</p>
   </div>
   </div>
-  <footer id="version">Version 26 du 30 décembre 2026</footer>
+  <footer id="version">Version 27 du 31 décembre 2026</footer>
 </aside>
 <main>
   <div id="map"></div>
@@ -2075,7 +2075,7 @@ function useSource(src, auto = false) {
 }
 async function setTarget(ll, sure = false) {
   if (!sure && !discard()) return; const job = ++S.job; running = null; if (S.auto) useSource('panoramax');
-  Object.assign(S, { target: { lat: ll.lat, lng: ll.lng }, seqs: [], fetched: [], goal: null, check: null, views: new Map(), view: null, objects: [], cur: 0, fit: null, thumbs: new Map(), advice: null }); renderAdvice();
+  Object.assign(S, { target: { lat: ll.lat, lng: ll.lng }, seqs: [], fetched: [], goal: null, check: null, views: new Map(), view: null, objects: [], cur: 0, fit: null, thumbs: new Map(), advice: null, noPx: null }); renderAdvice();
   const type = kind; S.objects.push(makeObject(type)); pano?.clear();
   if (targetMark) targetMark.remove(); targetMark = L.marker(ll, { icon: L.divIcon({ className: 'tg', iconSize: [22, 22] }), interactive: false }).addTo(map);
   render(); say('Recherche des photos…'); $('prog').hidden = false; $('prog').removeAttribute('value');
@@ -2083,7 +2083,7 @@ async function setTarget(ll, sure = false) {
     const found = S.src === 'panoramax' ? await Engine.fetchViews(S.target) : await searchGoogle(S.target);
     if (job !== S.job) return;
     S.fetched.push(S.target); merge(found); if (S.src === 'panoramax') { S.advice = { px: Engine.outlook(S.all) }; renderAdvice(); } else compareSources(job, !found.length);
-    if (!S.seqs.length && S.src === 'panoramax') { // pas de photos libres ici : on passe à Street View
+    if (!S.seqs.length && S.src === 'panoramax') { S.noPx = S.target; // pas de photos libres ici : on passe à Street View
       useSource('streetview', true); S.views = new Map(); say('Pas assez de photos Panoramax ici : recherche dans Street View…');
       const other = await searchGoogle(S.target).catch(e => { throw new Error(`Pas assez de photos Panoramax ici, et Street View n'a pas répondu : ${e.message}`); });
       if (job !== S.job) return; merge(other); if (!S.seqs.length) S.advice = null; renderAdvice();
@@ -2099,7 +2099,7 @@ const discard = () => !S.objects.some(o => Object.keys(o.obs).length || Object.v
 /** Remise à zéro : retour à l'état d'ouverture. Les réglages et l'endroit de la carte sont gardés. */
 $('raz').onclick = () => {
   if (!discard()) return; if (S.auto) useSource('panoramax');
-  S.job++; running = null; Object.assign(S, { target: null, seqs: [], fetched: [], check: null, views: new Map(), objects: [], cur: 0, fit: null, thumbs: new Map(), advice: null }); renderAdvice();
+  S.job++; running = null; Object.assign(S, { target: null, seqs: [], fetched: [], check: null, views: new Map(), objects: [], cur: 0, fit: null, thumbs: new Map(), advice: null, noPx: null }); renderAdvice();
   targetMark?.remove(); targetMark = null; pano?.clear(); clearTimeout(timer); options = []; hideSugg(); $('q').value = ''; $('prog').hidden = true; $('nav').classList.remove('busy');
   showMap(); render(); say(START); $('body').scrollTop = 0; $('q').focus();
 };
@@ -2112,7 +2112,7 @@ function merge(found) {
 }
 const rank = () => { S.seqs = S.src === 'panoramax' ? Engine.rankSeqs(S.all) : S.all.filter(q => q.views.length > 1); };
 /** Déplace le point visé : quand on a marché dans la rue, ou quand la position de l'objet est mieux connue. */
-function recentre(ll) { S.target = { lat: ll.lat, lng: ll.lng }; for (const v of S.views.values()) Engine.place(v, S.target); rank(); targetMark?.setLatLng(ll); }
+function recentre(ll) { S.target = { lat: ll.lat, lng: ll.lng }; for (const v of S.views.values()) Engine.place(v, S.target); rank(); targetMark?.setLatLng(ll); if (S.noPx && S.src === 'streetview' && metres(S.noPx, ll) > 10) compareSources(S.job, false); }
 
 /* ---------- Se déplacer dans la rue ---------- */
 const metres = (a, b) => Math.hypot((a.lng - b.lng) * Solver.degree(a.lat)[0], (a.lat - b.lat) * Solver.degree(a.lat)[1]);
@@ -2685,13 +2685,14 @@ function nextPair() {
 /* ---------- Source conseillée ---------- */
 const SV_MARGIN = .085; // Street View, 5 vues : marge sur la surface en simulation, avec les écarts d'échelle mesurés (test/terrain.md)
 function renderAdvice() {
+  const px0 = document.querySelector('[name=src][value=panoramax]'); px0.disabled = !!S.noPx; px0.parentNode.classList.toggle('off', !!S.noPx); $('nopx').hidden = !S.noPx; $('pxkind').hidden = !!S.noPx; // pas de photos Panoramax à cet endroit : choix grisé jusqu'au lieu suivant
   const a = S.advice, k = kind === 'Hauteur' ? .5 : 1, pc = x => `± ${Math.max(1, Math.round(100 * k * x))} %`, what = k < 1 ? 'sur la hauteur' : 'sur la surface', px = a?.px, best = !a ? null : a.noSV ? (px ? 'panoramax' : null) : !px || px.relA > SV_MARGIN ? 'streetview' : 'panoramax';
   for (const s of ['panoramax', 'streetview']) $('adv-' + s).hidden = s !== best; $('advice').hidden = !best; if (!best) return;
   const gps = px && { cm: 'GPS au centimètre', pro: px.passes > 1 ? 'GPS professionnel, plusieurs séries' : 'GPS professionnel, une seule série', libre: 'GPS ordinaire' }[px.gps];
   $('advice').textContent = `Marge à prévoir ici, ${what} : ` + (px ? `Panoramax ${pc(px.relA)} (${gps})` : 'pas assez de photos Panoramax') + ', ' + (a.noSV ? 'pas de Street View.' : `Street View ${pc(SV_MARGIN)} avec 5 vues${S.src === 'streetview' ? '' : ', si Google couvre la rue'}.`);
 }
 /** Street View est affiché : on regarde quand même, sans attendre, ce que Panoramax offrirait ici. */
-async function compareSources(job, noSV) { try { const q = Engine.organise(await Engine.fetchViews(S.target)); if (job === S.job) { S.advice = { px: Engine.outlook(q), noSV }; renderAdvice(); } } catch {} }
+async function compareSources(job, noSV) { try { const q = Engine.organise(await Engine.fetchViews(S.target)); if (job === S.job) { S.advice = { px: Engine.outlook(q), noSV }; S.noPx = Engine.rankSeqs(q).length ? null : S.target; renderAdvice(); } } catch {} }
 const passage = q => q.date + '|' + q.views[0].credit; // même jour, même contributeur : mêmes erreurs de GPS, donc un contrôle moins utile
 function otherSeq() { const used = new Set(S.objects.flatMap(o => Object.keys(o.obs).map(id => S.views.get(id).seq))); const o = object(), seen = new Set([...used].map(passage)); return S.seqs.find(q => !used.has(q) && !seen.has(passage(q)) && !o?.tried?.includes(q.id)) || S.seqs.find(q => !used.has(q) && !o?.tried?.includes(q.id)) || S.seqs.find(q => o && !o.tried?.includes(q.id) && !Object.keys(o.obs).some(id => S.views.get(id).seq === q)); }
 $('other').onclick = () => { if (manual()) return; const o = object(), q = nextSeq();
